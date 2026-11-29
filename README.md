@@ -4,6 +4,8 @@ SolProvenance lets contributors sign Git commit attestations offline and anchor 
 
 The protocol is designed for cryptographic attestation, accountability, and tamper-evidence. A verified off-chain signature binds a key to the signed bytes. A Merkle proof ties those bytes to a finalized release anchor and its slot. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
 
+The next release will test an upgrade guard for Solana programs. In the [Solana Foundation's Squads release procedure](https://github.com/solana-foundation/subscriptions/blob/main/docs/004-program-upgrade-mechanism.md), reviewers compare the build and buffer hashes before approving an upgrade. For programs that delegate upgrade authority to the guard, SolProvenance will enforce that comparison when the upgrade executes. The [roadmap](docs/english/roadmap.md) describes the Devnet demo and subsequent work.
+
 ## Quickstart
 
 Install and build the CLI with `npm --prefix cli ci` and `npm --prefix cli run build`. With Node.js 22 or later, use `node /absolute/path/to/cli/dist/index.js` as `pvs`. Start in a Git repository with at least one commit.

@@ -16,3 +16,5 @@ The Merkle tree orders leaves by full Git object ID. Leaves are SHA-256 of byte 
 The release stores the Merkle root, commit count, declared AI share, publishing key, optional artifact SHA-256, and chain slot. The client saves a pending transaction before broadcasting. Retries use the same release index and recover a finalized receipt before moving on to another bundle. Network verification checks the repository identity, release PDA, finalized transaction, optional artifact and scoped revocation.
 
 See the [quickstart](quickstart.md), [CLI reference](cli-reference.md), and [security model](security-model.md).
+
+The [upgrade guard specification](upgrade-guard.md) describes the proposed link between release approvals and program upgrades. The deployed-program checks described there are planned work.
