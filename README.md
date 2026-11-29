@@ -21,6 +21,8 @@ The [upgrade example](docs/english/architecture.md#upgrade-example) follows a re
 
 ## Quickstart
 
+On Windows x64, the [portable demo](docs/english/quickstart.md#windows-demo) runs the CLI and a local guarded upgrade from an unpacked archive. Its single-approver flow is for testing with disposable programs and keys.
+
 Install and build the CLI with `npm --prefix cli ci` and `npm --prefix cli run build`. With Node.js 22 or later, use `node /absolute/path/to/cli/dist/index.js` as `pvs`. Start in a Git repository with at least one commit.
 
 ```sh
@@ -46,6 +48,8 @@ The [prototype demonstration](docs/english/quickstart.md#run-the-full-prototype)
 
 `revoke_key` requires the repository authority. Revocation is permanent within that repository and blocks future anchors by the affected key. Prior releases remain readable.
 
+The local demo uses `approve_demo_upgrade` to bind a release to a target program and its deployment slot. `execute_demo_upgrade` checks the loader buffer against the approved SHA-256 and byte length before calling the loader. The approval is consumed only after a successful upgrade.
+
 ## Local verification
 
 Use Anchor 0.32.1, Agave 2.3.13 and Rust 1.94 in a Linux environment.
@@ -57,7 +61,7 @@ npm --prefix cli test
 bash tests/git-pre-push.sh
 ```
 
-LiteSVM executes the compiled contract locally. The account addresses configured here are for local development.
+LiteSVM executes the compiled contract locally. The Windows x64 demo additionally uses the Agave validator to test a rejected and an accepted upgrade. Its approval flow uses one repository authority. Squads governance and Devnet validation remain milestones in the roadmap.
 
 Install the publication guard in the standalone Git repository before pushing. Run these commands from Git Bash or another Bash shell.
 

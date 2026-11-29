@@ -13,6 +13,12 @@ Die [vollständige Demo](../english/quickstart.md#run-the-full-prototype) signie
 
 [Architektur](architecture.md) · [CLI-Referenz](cli-reference.md) · [Sicherheitsmodell](security-model.md) · [Roadmap](roadmap.md) · [Spezifikation der Upgrade-Sperre](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## Lokale Demo unter Windows x64
+
+Entpacken Sie das portable Windows-x64-Paket und starten Sie `run-demo.cmd`. Das Paket enthält die Werkzeuge und SBF-Dateien und startet einen lokalen Validator. Siehe [Start- und Paketanleitung](../english/quickstart.md#windows-demo).
+
 <a name="local-demo"></a>
 
 ## Lokale Demo

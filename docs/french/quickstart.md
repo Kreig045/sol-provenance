@@ -13,6 +13,12 @@ La [démonstration complète](../english/quickstart.md#run-the-full-prototype) s
 
 [Architecture](architecture.md) · [Référence de la CLI](cli-reference.md) · [Modèle de sécurité](security-model.md) · [Feuille de route](roadmap.md) · [Spécification du garde de mise à niveau](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## Lancer la démonstration locale sur Windows x64
+
+Extrayez le paquet portable Windows x64 et lancez `run-demo.cmd`. Le paquet contient les outils et les fichiers SBF et lance un validateur local. Consultez les [instructions de lancement et de préparation](../english/quickstart.md#windows-demo).
+
 <a name="local-demo"></a>
 
 ## Démonstration locale

@@ -13,6 +13,12 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [Архітектура](architecture.md) · [Довідка CLI](cli-reference.md) · [Модель безпеки](security-model.md) · [Дорожня карта](roadmap.md) · [Специфікація шлюзу оновлень](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## Запуск локального демо у Windows x64
+
+Розпакуйте переносний пакет для Windows x64 і запустіть `run-demo.cmd`. Пакет містить інструменти та файли SBF і запускає локальний валідатор. Див. [інструкцію із запуску та підготовки пакета](../english/quickstart.md#windows-demo).
+
 <a name="local-demo"></a>
 
 ## Локальне демо

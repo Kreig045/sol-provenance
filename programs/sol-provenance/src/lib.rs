@@ -2,6 +2,9 @@ use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 use solana_sha256_hasher::hash;
 
+mod upgrade_demo;
+pub use upgrade_demo::*;
+
 declare_id!("7o9e6sPey2A9UwwYkQkPkBvyk7QEnUhwPb7LfetEJad2");
 
 const MAX_REPO_ID_BYTES: usize = 128;
@@ -67,6 +70,17 @@ pub mod sol_provenance {
             slot: Clock::get()?.slot,
         });
         Ok(())
+    }
+
+    pub fn approve_demo_upgrade(
+        ctx: Context<ApproveDemoUpgrade>,
+        executable_len: u32,
+    ) -> Result<()> {
+        ctx.accounts.approve(executable_len)
+    }
+
+    pub fn execute_demo_upgrade(ctx: Context<ExecuteDemoUpgrade>) -> Result<()> {
+        ctx.accounts.execute(ctx.bumps.upgrade_authority)
     }
 }
 

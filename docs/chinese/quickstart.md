@@ -13,6 +13,12 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [架构](architecture.md) · [命令行参考](cli-reference.md) · [安全模型](security-model.md) · [路线图](roadmap.md) · [升级守卫规范](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## 在 Windows x64 上运行本地演示
+
+解压 Windows x64 便携包后运行 `run-demo.cmd`。包内含工具和 SBF 文件，演示会启动本地验证节点。参阅[运行与打包说明](../english/quickstart.md#windows-demo)。
+
 <a name="local-demo"></a>
 
 ## 本地演示

@@ -18,6 +18,28 @@ pvs sign --commit "$(git rev-parse HEAD)" --author-type human
 pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 ```
 
+<a name="windows-demo"></a>
+
+## Run the portable Windows x64 demo
+
+Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner uses loopback ports 18899–18902 and creates a temporary ledger and payer for this run.
+
+Use `pvs.cmd --help` to see the bundled CLI commands. Run it from your Git working tree to sign or verify your own commits.
+
+The output shows the signed fixture source commit, the release and approval addresses, both transaction signatures, the installed executable hash and the successful transaction's compute usage. The rejected transaction must leave v1 installed. The next transaction must install v2 with the same approval.
+
+To produce the archive, first build the SBF files from the project root using the pinned Linux toolchain:
+
+```sh
+cargo build-sbf --tools-version v1.52 --manifest-path programs/sol-provenance/Cargo.toml -- --locked
+cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-target/Cargo.toml \
+  --sbf-out-dir target/deploy/demo-v1 -- --locked
+cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-target/Cargo.toml \
+  --features version-two --sbf-out-dir target/deploy/demo-v2 -- --locked
+```
+
+From PowerShell, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows-demo.ps1` at the project root. The packaging step uses the network to obtain pinned runtime archives and the npm dependencies. The packaged demo runs locally.
+
 ## Run the full prototype
 
 On Linux with Agave CLI 2.3.13 and the Rust toolchain, build the contract and create a dedicated local test signer in the project root.

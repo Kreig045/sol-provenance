@@ -1,5 +1,5 @@
 [workspace]
-members = ["programs/sol-provenance"]
+members = ["programs/sol-provenance", "tests/fixtures/upgrade-target"]
 resolver = "2"
 
 [profile.release]

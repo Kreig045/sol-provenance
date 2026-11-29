@@ -13,6 +13,12 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md) · [ロードマップ](roadmap.md) · [アップグレードガード仕様](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## Windows x64 でローカルデモを実行
+
+Windows x64 ポータブルパッケージを展開し、`run-demo.cmd` を実行します。ツールと SBF ファイルが同梱され、ローカルバリデーターが起動します。[実行とパッケージ作成の手順](../english/quickstart.md#windows-demo)を参照してください。
+
 <a name="local-demo"></a>
 
 ## ローカルデモ

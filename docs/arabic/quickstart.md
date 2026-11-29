@@ -13,6 +13,12 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md) · [خارطة الطريق](roadmap.md) · [مواصفات حارس الترقية](upgrade-guard.md)
 
+<a name="windows-demo"></a>
+
+## تشغيل العرض المحلي على Windows x64
+
+فكّ ضغط حزمة Windows x64 وشغّل `run-demo.cmd`. تحتوي الحزمة على الأدوات وملفات SBF وتشغّل مُدقّقًا محليًا. راجع [تعليمات التشغيل وبناء الحزمة](../english/quickstart.md#windows-demo).
+
 <a name="local-demo"></a>
 
 ## العرض المحلي
