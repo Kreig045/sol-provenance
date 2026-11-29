@@ -1,0 +1,16 @@
+[toolchain]
+anchor_version = "0.32.1"
+solana_version = "2.3.13"
+
+[programs.localnet]
+sol_provenance = "7o9e6sPey2A9UwwYkQkPkBvyk7QEnUhwPb7LfetEJad2"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test --locked"
+
+[test]
+skip_local_validator = true

@@ -1,0 +1,257 @@
+use anchor_lang::prelude::*;
+use anchor_lang::system_program;
+use solana_sha256_hasher::hash;
+
+declare_id!("7o9e6sPey2A9UwwYkQkPkBvyk7QEnUhwPb7LfetEJad2");
+
+const MAX_REPO_ID_BYTES: usize = 128;
+const MAX_MAINTAINERS: usize = 16;
+const MAX_AI_BPS: u16 = 10_000;
+
+#[program]
+pub mod sol_provenance {
+    use super::*;
+
+    pub fn init_repo(
+        ctx: Context<InitRepo>,
+        repo_id_hash: [u8; 32],
+        repo_id: String,
+        maintainers: Vec<Pubkey>,
+        threshold: u8,
+    ) -> Result<()> {
+        validate_repo_id(&repo_id, repo_id_hash)?;
+        validate_maintainers(&maintainers, threshold)?;
+
+        ctx.accounts.repository.set_inner(Repository {
+            authority: ctx.accounts.authority.key(),
+            repo_id,
+            repo_id_hash,
+            maintainers,
+            threshold,
+            release_count: 0,
+            bump: ctx.bumps.repository,
+        });
+        Ok(())
+    }
+
+    pub fn anchor_release(
+        ctx: Context<AnchorRelease>,
+        release_index: u64,
+        attestation: ReleaseAttestation,
+    ) -> Result<()> {
+        attestation.validate()?;
+        let repository = &mut ctx.accounts.repository;
+        let next_release_count = repository
+            .release_count
+            .checked_add(1)
+            .ok_or(ProvenanceError::ReleaseCountOverflow)?;
+        let clock = Clock::get()?;
+
+        ctx.accounts.release.set_inner(Release {
+            repository: repository.key(),
+            release_index,
+            attestation,
+            signer: ctx.accounts.signer.key(),
+            slot: clock.slot,
+            timestamp: clock.unix_timestamp,
+        });
+        repository.release_count = next_release_count;
+        Ok(())
+    }
+
+    pub fn revoke_key(ctx: Context<RevokeKey>, revoked_key: Pubkey) -> Result<()> {
+        require_keys_neq!(revoked_key, Pubkey::default(), ProvenanceError::InvalidKey);
+        ctx.accounts.revocation.set_inner(Revocation {
+            repository: ctx.accounts.repository.key(),
+            revoked_key,
+            slot: Clock::get()?.slot,
+        });
+        Ok(())
+    }
+}
+
+fn validate_repo_id(repo_id: &str, repo_id_hash: [u8; 32]) -> Result<()> {
+    require!(
+        !repo_id.trim().is_empty() && repo_id.len() <= MAX_REPO_ID_BYTES,
+        ProvenanceError::InvalidRepoId
+    );
+    require!(
+        hash(repo_id.as_bytes()).to_bytes() == repo_id_hash,
+        ProvenanceError::InvalidRepoIdHash
+    );
+    Ok(())
+}
+
+fn validate_maintainers(maintainers: &[Pubkey], threshold: u8) -> Result<()> {
+    require!(
+        !maintainers.is_empty() && maintainers.len() <= MAX_MAINTAINERS,
+        ProvenanceError::InvalidMaintainerCount
+    );
+    require!(
+        threshold > 0 && usize::from(threshold) <= maintainers.len(),
+        ProvenanceError::InvalidThreshold
+    );
+    for (index, maintainer) in maintainers.iter().enumerate() {
+        require_keys_neq!(*maintainer, Pubkey::default(), ProvenanceError::InvalidKey);
+        require!(
+            !maintainers[..index].contains(maintainer),
+            ProvenanceError::DuplicateMaintainer
+        );
+    }
+    Ok(())
+}
+
+#[derive(Accounts)]
+#[instruction(repo_id_hash: [u8; 32])]
+pub struct InitRepo<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(
+        init,
+        payer = authority,
+        space = Repository::DISCRIMINATOR.len() + Repository::INIT_SPACE,
+        seeds = [b"repo", authority.key().as_ref(), repo_id_hash.as_ref()],
+        bump,
+    )]
+    pub repository: Account<'info, Repository>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(release_index: u64)]
+pub struct AnchorRelease<'info> {
+    #[account(mut)]
+    pub signer: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [b"repo", repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+        constraint = repository.maintainers.contains(&signer.key()) @ ProvenanceError::NotMaintainer,
+        constraint = repository.release_count == release_index @ ProvenanceError::InvalidReleaseIndex,
+    )]
+    pub repository: Account<'info, Repository>,
+    /// CHECK: The canonical PDA is system-owned and empty until this program records a revocation.
+    #[account(
+        seeds = [b"revocation", repository.key().as_ref(), signer.key().as_ref()],
+        bump,
+        constraint = *signer_revocation.owner == system_program::ID && signer_revocation.data_is_empty()
+            @ ProvenanceError::RevokedSigner,
+    )]
+    pub signer_revocation: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = signer,
+        space = Release::DISCRIMINATOR.len() + Release::INIT_SPACE,
+        seeds = [b"release", repository.key().as_ref(), release_index.to_le_bytes().as_ref()],
+        bump,
+    )]
+    pub release: Account<'info, Release>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(revoked_key: Pubkey)]
+pub struct RevokeKey<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(
+        seeds = [b"repo", repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+        has_one = authority @ ProvenanceError::NotAuthority,
+    )]
+    pub repository: Account<'info, Repository>,
+    #[account(
+        init,
+        payer = authority,
+        space = Revocation::DISCRIMINATOR.len() + Revocation::INIT_SPACE,
+        seeds = [b"revocation", repository.key().as_ref(), revoked_key.as_ref()],
+        bump,
+    )]
+    pub revocation: Account<'info, Revocation>,
+    pub system_program: Program<'info, System>,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Repository {
+    pub authority: Pubkey,
+    #[max_len(MAX_REPO_ID_BYTES)]
+    pub repo_id: String,
+    pub repo_id_hash: [u8; 32],
+    #[max_len(MAX_MAINTAINERS)]
+    pub maintainers: Vec<Pubkey>,
+    pub threshold: u8,
+    pub release_count: u64,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
+pub struct ReleaseAttestation {
+    pub merkle_root: [u8; 32],
+    pub commit_count: u32,
+    pub ai_bps: u16,
+    pub artifact_hash: Option<[u8; 32]>,
+}
+
+impl ReleaseAttestation {
+    fn validate(&self) -> Result<()> {
+        require!(self.commit_count > 0, ProvenanceError::EmptyRelease);
+        require!(
+            self.merkle_root != [0; 32],
+            ProvenanceError::EmptyMerkleRoot
+        );
+        require!(self.ai_bps <= MAX_AI_BPS, ProvenanceError::InvalidAiBps);
+        Ok(())
+    }
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Release {
+    pub repository: Pubkey,
+    pub release_index: u64,
+    pub attestation: ReleaseAttestation,
+    pub signer: Pubkey,
+    pub slot: u64,
+    pub timestamp: i64,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Revocation {
+    pub repository: Pubkey,
+    pub revoked_key: Pubkey,
+    pub slot: u64,
+}
+
+#[error_code]
+pub enum ProvenanceError {
+    #[msg("Repository ID must be nonblank and no longer than 128 UTF-8 bytes")]
+    InvalidRepoId,
+    #[msg("Repository ID hash does not match its UTF-8 bytes")]
+    InvalidRepoIdHash,
+    #[msg("Repository must have between 1 and 16 maintainers")]
+    InvalidMaintainerCount,
+    #[msg("Threshold must be between 1 and the maintainer count")]
+    InvalidThreshold,
+    #[msg("The default public key is not valid here")]
+    InvalidKey,
+    #[msg("Maintainer keys must be distinct")]
+    DuplicateMaintainer,
+    #[msg("Only a registered maintainer may anchor a release")]
+    NotMaintainer,
+    #[msg("Only the repository authority may revoke a key")]
+    NotAuthority,
+    #[msg("The maintainer key has been revoked for this repository")]
+    RevokedSigner,
+    #[msg("Release index must match the next index for this repository")]
+    InvalidReleaseIndex,
+    #[msg("Repository release counter has reached its limit")]
+    ReleaseCountOverflow,
+    #[msg("Release must attest to at least one commit")]
+    EmptyRelease,
+    #[msg("Merkle root must not be all zeroes")]
+    EmptyMerkleRoot,
+    #[msg("Declared AI share must be between 0 and 10000 basis points")]
+    InvalidAiBps,
+}

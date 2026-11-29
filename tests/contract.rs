@@ -1,0 +1,497 @@
+use anchor_lang::error::ErrorCode;
+use anchor_lang::prelude::{Clock, Pubkey, Rent};
+use anchor_lang::{system_program, AccountDeserialize, InstructionData, ToAccountMetas};
+use litesvm::{types::TransactionResult, LiteSVM};
+use sol_provenance::{
+    accounts, instruction, ProvenanceError, Release, ReleaseAttestation, Repository, Revocation, ID,
+};
+use solana_keypair::Keypair;
+use solana_sha256_hasher::hash;
+use solana_signer::Signer;
+use solana_transaction::Transaction;
+use solana_transaction_error::TransactionError;
+use std::path::Path;
+
+const TEST_BALANCE: u64 = 100_000_000;
+const ANCHOR_SLOT: u64 = 42;
+const REVOCATION_SLOT: u64 = 43;
+const ANCHOR_TIMESTAMP: i64 = 1_790_000_000;
+const REPOSITORY_BYTES: usize = 730;
+const RELEASE_BYTES: usize = 167;
+const REVOCATION_BYTES: usize = 80;
+
+fn load_program() -> LiteSVM {
+    let mut svm = LiteSVM::new();
+    let binary =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/deploy/sol_provenance.so");
+    assert!(
+        binary.is_file(),
+        "Run `cargo build-sbf --tools-version v1.52 -- --locked` before testing"
+    );
+    svm.add_program_from_file(ID, binary).unwrap();
+    svm
+}
+
+fn fund_signer(svm: &mut LiteSVM) -> Keypair {
+    let signer = Keypair::new();
+    svm.airdrop(&signer.pubkey(), TEST_BALANCE).unwrap();
+    signer
+}
+
+fn set_clock(svm: &mut LiteSVM, slot: u64, unix_timestamp: i64) {
+    svm.set_sysvar(&Clock {
+        slot,
+        unix_timestamp,
+        ..Clock::default()
+    });
+}
+
+fn repository_address(authority: &Pubkey, repo_id_hash: &[u8; 32]) -> Pubkey {
+    Pubkey::find_program_address(&[b"repo", authority.as_ref(), repo_id_hash], &ID).0
+}
+
+fn release_address(repository: &Pubkey, release_index: u64) -> Pubkey {
+    Pubkey::find_program_address(
+        &[
+            b"release",
+            repository.as_ref(),
+            &release_index.to_le_bytes(),
+        ],
+        &ID,
+    )
+    .0
+}
+
+fn revocation_address(repository: &Pubkey, revoked_key: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[b"revocation", repository.as_ref(), revoked_key.as_ref()],
+        &ID,
+    )
+    .0
+}
+
+fn send(
+    svm: &mut LiteSVM,
+    payer: &Keypair,
+    accounts: impl ToAccountMetas,
+    instruction: impl InstructionData,
+) -> TransactionResult {
+    svm.expire_blockhash();
+    let transaction = Transaction::new_signed_with_payer(
+        &[anchor_lang::solana_program::instruction::Instruction {
+            program_id: ID,
+            accounts: accounts.to_account_metas(None),
+            data: instruction.data(),
+        }],
+        Some(&payer.pubkey()),
+        &[payer],
+        svm.latest_blockhash(),
+    );
+    svm.send_transaction(transaction)
+}
+
+fn read_account<Record: AccountDeserialize>(svm: &LiteSVM, address: Pubkey, size: usize) -> Record {
+    let account = svm.get_account(&address).unwrap();
+    assert_eq!(account.owner, ID);
+    assert_eq!(account.data.len(), size);
+    Record::try_deserialize(&mut account.data.as_slice()).unwrap()
+}
+
+fn assert_program_error(result: TransactionResult, expected_code: impl Into<u32>) {
+    let failure = result.unwrap_err();
+    assert!(
+        matches!(failure.err, TransactionError::InstructionError(0, error)
+            if error == anchor_lang::solana_program::instruction::error::InstructionError::Custom(expected_code.into())),
+        "{:#?}",
+        failure.meta.logs,
+    );
+}
+
+fn initialize_repository(
+    svm: &mut LiteSVM,
+    authority: &Keypair,
+    configuration: instruction::InitRepo,
+) -> (Pubkey, TransactionResult) {
+    let repository = repository_address(&authority.pubkey(), &configuration.repo_id_hash);
+    let account_metas = accounts::InitRepo {
+        authority: authority.pubkey(),
+        repository,
+        system_program: system_program::ID,
+    };
+    (
+        repository,
+        send(svm, authority, account_metas, configuration),
+    )
+}
+
+fn repository_configuration(
+    repo_id: &str,
+    maintainers: Vec<Pubkey>,
+    threshold: u8,
+) -> instruction::InitRepo {
+    instruction::InitRepo {
+        repo_id_hash: hash(repo_id.as_bytes()).to_bytes(),
+        repo_id: repo_id.to_owned(),
+        maintainers,
+        threshold,
+    }
+}
+
+fn build_release_accounts(
+    repository: Pubkey,
+    signer: Pubkey,
+    release_index: u64,
+) -> accounts::AnchorRelease {
+    accounts::AnchorRelease {
+        signer,
+        repository,
+        signer_revocation: revocation_address(&repository, &signer),
+        release: release_address(&repository, release_index),
+        system_program: system_program::ID,
+    }
+}
+
+fn build_attestation() -> ReleaseAttestation {
+    ReleaseAttestation {
+        merkle_root: hash(b"signed manifest bundle").to_bytes(),
+        commit_count: 5,
+        ai_bps: 6_000,
+        artifact_hash: Some(hash(b"release artifact").to_bytes()),
+    }
+}
+
+fn revoke_key(
+    svm: &mut LiteSVM,
+    repository: Pubkey,
+    authority: &Keypair,
+    revoked_key: Pubkey,
+) -> TransactionResult {
+    send(
+        svm,
+        authority,
+        accounts::RevokeKey {
+            authority: authority.pubkey(),
+            repository,
+            revocation: revocation_address(&repository, &revoked_key),
+            system_program: system_program::ID,
+        },
+        instruction::RevokeKey { revoked_key },
+    )
+}
+
+#[test]
+fn anchors_sequential_attestations_with_slot_and_optional_artifact() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let publisher = fund_signer(&mut svm);
+    let second_publisher = fund_signer(&mut svm);
+    let repo_id = "proof-of-work-історія";
+    let configuration = repository_configuration(
+        repo_id,
+        vec![publisher.pubkey(), second_publisher.pubkey()],
+        2,
+    );
+    let (repository_address, result) = initialize_repository(&mut svm, &authority, configuration);
+    result.unwrap();
+
+    let repository = read_account::<Repository>(&svm, repository_address, REPOSITORY_BYTES);
+    assert_eq!(repository.authority, authority.pubkey());
+    assert_eq!(repository.repo_id, repo_id);
+    assert_eq!(repository.repo_id_hash, hash(repo_id.as_bytes()).to_bytes());
+    assert_eq!(
+        repository.maintainers,
+        [publisher.pubkey(), second_publisher.pubkey()]
+    );
+    assert_eq!(repository.threshold, 2);
+    assert_eq!(repository.release_count, 0);
+
+    set_clock(&mut svm, ANCHOR_SLOT, ANCHOR_TIMESTAMP);
+    for release_index in 0..=1 {
+        let release_accounts =
+            build_release_accounts(repository_address, publisher.pubkey(), release_index);
+        let release_address = release_accounts.release;
+        let mut attestation = build_attestation();
+        if release_index == 1 {
+            attestation.artifact_hash = None;
+        }
+        send(
+            &mut svm,
+            &publisher,
+            release_accounts,
+            instruction::AnchorRelease {
+                release_index,
+                attestation: attestation.clone(),
+            },
+        )
+        .unwrap();
+
+        let release = read_account::<Release>(&svm, release_address, RELEASE_BYTES);
+        assert_eq!(release.repository, repository_address);
+        assert_eq!(release.release_index, release_index);
+        assert_eq!(release.attestation.merkle_root, attestation.merkle_root);
+        assert_eq!(release.attestation.commit_count, attestation.commit_count);
+        assert_eq!(release.attestation.ai_bps, attestation.ai_bps);
+        assert_eq!(release.attestation.artifact_hash, attestation.artifact_hash);
+        assert_eq!(release.signer, publisher.pubkey());
+        assert_eq!(release.slot, ANCHOR_SLOT);
+        assert_eq!(release.timestamp, ANCHOR_TIMESTAMP);
+    }
+    assert_eq!(
+        read_account::<Repository>(&svm, repository_address, REPOSITORY_BYTES).release_count,
+        2
+    );
+}
+
+#[test]
+fn validates_repository_id_hash_maintainers_and_threshold() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let authority_key = authority.pubkey();
+    let too_long_id = "я".repeat(65);
+    let oversized_maintainers = (0..17).map(|_| Pubkey::new_unique()).collect();
+    let mut invalid_hash = repository_configuration("repo", vec![authority_key], 1);
+    invalid_hash.repo_id_hash = hash(b"other").to_bytes();
+    let cases = [
+        (
+            repository_configuration(" \t", vec![authority_key], 1),
+            ProvenanceError::InvalidRepoId,
+        ),
+        (
+            repository_configuration(&too_long_id, vec![authority_key], 1),
+            ProvenanceError::InvalidRepoId,
+        ),
+        (invalid_hash, ProvenanceError::InvalidRepoIdHash),
+        (
+            repository_configuration("repo", vec![], 1),
+            ProvenanceError::InvalidMaintainerCount,
+        ),
+        (
+            repository_configuration("repo", oversized_maintainers, 1),
+            ProvenanceError::InvalidMaintainerCount,
+        ),
+        (
+            repository_configuration("repo", vec![authority_key], 0),
+            ProvenanceError::InvalidThreshold,
+        ),
+        (
+            repository_configuration("repo", vec![authority_key], 2),
+            ProvenanceError::InvalidThreshold,
+        ),
+        (
+            repository_configuration("repo", vec![Pubkey::default()], 1),
+            ProvenanceError::InvalidKey,
+        ),
+        (
+            repository_configuration("repo", vec![authority_key; 2], 1),
+            ProvenanceError::DuplicateMaintainer,
+        ),
+    ];
+    for (configuration, error) in cases {
+        let (repository, result) = initialize_repository(&mut svm, &authority, configuration);
+        assert_program_error(result, error);
+        assert!(svm.get_account(&repository).is_none());
+    }
+
+    let longest_id = "я".repeat(64);
+    let maintainers: Vec<_> = (0..16).map(|_| Pubkey::new_unique()).collect();
+    let (repository, result) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration(&longest_id, maintainers, 16),
+    );
+    result.unwrap();
+    assert_eq!(
+        read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).repo_id,
+        longest_id
+    );
+}
+
+#[test]
+fn rejects_wrong_signers_addresses_indices_and_invalid_attestations() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let publisher = fund_signer(&mut svm);
+    let (repository, result) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("repo", vec![publisher.pubkey()], 1),
+    );
+    result.unwrap();
+
+    let anchor = |release_index| instruction::AnchorRelease {
+        release_index,
+        attestation: build_attestation(),
+    };
+    let authority_accounts = build_release_accounts(repository, authority.pubkey(), 0);
+    assert_program_error(
+        send(&mut svm, &authority, authority_accounts, anchor(0)),
+        ProvenanceError::NotMaintainer,
+    );
+    assert_program_error(
+        send(
+            &mut svm,
+            &publisher,
+            build_release_accounts(repository, publisher.pubkey(), 2),
+            anchor(2),
+        ),
+        ProvenanceError::InvalidReleaseIndex,
+    );
+
+    let mut wrong_revocation = build_release_accounts(repository, publisher.pubkey(), 0);
+    wrong_revocation.signer_revocation = revocation_address(&repository, &authority.pubkey());
+    assert_program_error(
+        send(&mut svm, &publisher, wrong_revocation, anchor(0)),
+        ErrorCode::ConstraintSeeds as u32,
+    );
+    assert_program_error(
+        send(
+            &mut svm,
+            &publisher,
+            build_release_accounts(repository, publisher.pubkey(), 1),
+            anchor(0),
+        ),
+        ErrorCode::ConstraintSeeds as u32,
+    );
+
+    let invalid_attestations = [
+        (
+            ReleaseAttestation {
+                commit_count: 0,
+                ..build_attestation()
+            },
+            ProvenanceError::EmptyRelease,
+        ),
+        (
+            ReleaseAttestation {
+                merkle_root: [0; 32],
+                ..build_attestation()
+            },
+            ProvenanceError::EmptyMerkleRoot,
+        ),
+        (
+            ReleaseAttestation {
+                ai_bps: 10_001,
+                ..build_attestation()
+            },
+            ProvenanceError::InvalidAiBps,
+        ),
+    ];
+    for (attestation, error) in invalid_attestations {
+        let release_accounts = build_release_accounts(repository, publisher.pubkey(), 0);
+        let release_address = release_accounts.release;
+        assert_program_error(
+            send(
+                &mut svm,
+                &publisher,
+                release_accounts,
+                instruction::AnchorRelease {
+                    release_index: 0,
+                    attestation,
+                },
+            ),
+            error,
+        );
+        assert!(svm.get_account(&release_address).is_none());
+        assert_eq!(
+            read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).release_count,
+            0
+        );
+    }
+
+    send(
+        &mut svm,
+        &publisher,
+        build_release_accounts(repository, publisher.pubkey(), 0),
+        anchor(0),
+    )
+    .unwrap();
+    assert!(send(
+        &mut svm,
+        &publisher,
+        build_release_accounts(repository, publisher.pubkey(), 0),
+        anchor(0),
+    )
+    .is_err());
+    assert_eq!(
+        read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).release_count,
+        1
+    );
+}
+
+#[test]
+fn revocation_is_authority_only_repository_scoped_and_preserves_prior_anchors() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let publisher = fund_signer(&mut svm);
+    let publisher_key = publisher.pubkey();
+    let (repository, result) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("repo", vec![publisher_key], 1),
+    );
+    result.unwrap();
+    let (other_repo, result) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("other", vec![publisher_key], 1),
+    );
+    result.unwrap();
+
+    let revocation_address = revocation_address(&repository, &publisher_key);
+    let pre_funding = svm.get_sysvar::<Rent>().minimum_balance(0);
+    svm.airdrop(&revocation_address, pre_funding).unwrap();
+    let anchor = |release_index| instruction::AnchorRelease {
+        release_index,
+        attestation: build_attestation(),
+    };
+    set_clock(&mut svm, ANCHOR_SLOT, ANCHOR_TIMESTAMP);
+    send(
+        &mut svm,
+        &publisher,
+        build_release_accounts(repository, publisher_key, 0),
+        anchor(0),
+    )
+    .unwrap();
+    assert_program_error(
+        revoke_key(&mut svm, repository, &publisher, publisher_key),
+        ProvenanceError::NotAuthority,
+    );
+
+    set_clock(&mut svm, REVOCATION_SLOT, ANCHOR_TIMESTAMP);
+    revoke_key(&mut svm, repository, &authority, publisher_key).unwrap();
+    let revocation = read_account::<Revocation>(&svm, revocation_address, REVOCATION_BYTES);
+    assert_eq!(revocation.repository, repository);
+    assert_eq!(revocation.revoked_key, publisher_key);
+    assert_eq!(revocation.slot, REVOCATION_SLOT);
+    assert_program_error(
+        send(
+            &mut svm,
+            &publisher,
+            build_release_accounts(repository, publisher_key, 1),
+            anchor(1),
+        ),
+        ProvenanceError::RevokedSigner,
+    );
+    send(
+        &mut svm,
+        &publisher,
+        build_release_accounts(other_repo, publisher_key, 0),
+        anchor(0),
+    )
+    .unwrap();
+
+    set_clock(&mut svm, REVOCATION_SLOT + 1, ANCHOR_TIMESTAMP);
+    assert!(revoke_key(&mut svm, repository, &authority, publisher_key).is_err());
+    assert_eq!(
+        read_account::<Revocation>(&svm, revocation_address, REVOCATION_BYTES).slot,
+        REVOCATION_SLOT
+    );
+    assert_eq!(
+        read_account::<Release>(&svm, release_address(&repository, 0), RELEASE_BYTES).slot,
+        ANCHOR_SLOT
+    );
+    assert_eq!(
+        read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).release_count,
+        1
+    );
+}
