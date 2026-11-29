@@ -4,4 +4,6 @@
 
 混在する寄与には `--ai-lines` と `--human-lines` を指定します。ネットワーク検証には `--network` と信頼する `--authority` が必要です。Devnet では `--program-id` も指定します。`--artifact` で成果物ハッシュを記録または照合します。詳細は `pvs --help` を参照してください。
 
+`artifactHashMatches` は、ファイルのハッシュがレシートと一致したことを示します。`artifactVerified` には、`--network` による確定済みリリースの検証も必要です。
+
 [クイックスタート](quickstart.md) · [アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md)

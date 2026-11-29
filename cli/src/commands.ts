@@ -144,7 +144,9 @@ export async function verify(
   return {
     verified: true, commit, signer: record.payload.signer, authorType: record.payload.authorType,
     merkleRoot: batch.merkleRoot, aiBps: batch.aiBps, signatureVerified: true, gitDigestVerified: true,
-    merkleProofVerified: true, artifactVerified: options.artifact !== undefined,
+    merkleProofVerified: true,
+    artifactHashMatches: options.artifact !== undefined,
+    artifactVerified: options.artifact !== undefined && options.network !== undefined,
     networkVerified: options.network !== undefined,
     ...(receipt ? { releaseAddress: receipt.releaseAddress, signature: receipt.signature, slot: receipt.slot } : {}),
   };

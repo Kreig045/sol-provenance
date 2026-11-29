@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync,
+  closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { resolve } from 'node:path';
 import type { z } from 'zod';
@@ -15,12 +15,26 @@ const STORE_DIRECTORY = '.provenance';
 const WRITE_LOCK = 'write.lock';
 
 export function storePath(repoRoot: string): string {
-  return resolve(repoRoot, STORE_DIRECTORY);
+  const store = resolve(repoRoot, STORE_DIRECTORY);
+  checkLocalEntry(store, 'directory');
+  return store;
+}
+
+export function checkLocalEntry(path: string, expected: 'file' | 'directory'): boolean {
+  try {
+    const entry = lstatSync(path);
+    const matches = expected === 'file' ? entry.isFile() : entry.isDirectory();
+    if (!matches) throw new Error(`Expected a regular ${expected}: ${path}`);
+    return true;
+  } catch (failure) {
+    if ((failure as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw failure;
+  }
 }
 
 export function readText(path: string): string | undefined {
   try {
-    return readFileSync(path, 'utf8');
+    return checkLocalEntry(path, 'file') ? readFileSync(path, 'utf8') : undefined;
   } catch (failure) {
     if ((failure as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw failure;
@@ -43,8 +57,8 @@ export function readJson<T>(path: string, schema: z.ZodType<T>): T | undefined {
 
 export function replaceText(path: string, contents: string): void {
   const stagedPath = `${path}.${randomUUID()}.tmp`;
+  const stagedFile = openSync(stagedPath, 'wx', 0o600);
   try {
-    const stagedFile = openSync(stagedPath, 'wx', 0o600);
     try {
       writeFileSync(stagedFile, contents, 'utf8');
       fsyncSync(stagedFile);
@@ -78,11 +92,12 @@ export async function withWriteLock<T>(store: string, run: () => T | Promise<T>)
     lock = openSync(lockPath, 'wx', 0o600);
   } catch (failure) {
     if ((failure as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new Error(`Repository writes are locked at ${lockPath}`);
+      throw new Error(`Repository writes are locked at ${lockPath}. If all pvs writers have stopped, remove the lock and retry.`);
     }
     throw failure;
   }
   try {
+    writeFileSync(lock, `${process.pid}\n`);
     return await run();
   } finally {
     closeSync(lock);

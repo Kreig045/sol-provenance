@@ -1,12 +1,12 @@
 import { Keypair, PublicKey } from '@solana/web3.js';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import nacl from 'tweetnacl';
 import { z } from 'zod';
 import {
   canonicalJson, FORMAT_VERSION, type KeyRole, keyMetadataSchema, type Payload, type SignedRecord,
 } from './model.js';
-import { readJson } from './store.js';
+import { checkLocalEntry, readJson } from './store.js';
 
 const KEY_DIRECTORY = 'keys';
 const METADATA_SUFFIX = '.public.json';
@@ -25,6 +25,7 @@ export function loadKeypair(path: string): Keypair {
 
 export function generateKey(store: string, role: KeyRole, name: string) {
   const keyDirectory = resolve(store, KEY_DIRECTORY);
+  checkLocalEntry(keyDirectory, 'directory');
   mkdirSync(keyDirectory, { recursive: true, mode: 0o700 });
   const key = Keypair.generate();
   const metadata = keyMetadataSchema.parse({ version: FORMAT_VERSION, role, name, publicKey: key.publicKey.toBase58() });
@@ -41,7 +42,7 @@ export function generateKey(store: string, role: KeyRole, name: string) {
 
 export function selectKey(store: string, role: KeyRole, name?: string): Keypair {
   const keyDirectory = resolve(store, KEY_DIRECTORY);
-  const keyFiles = existsSync(keyDirectory) ? readdirSync(keyDirectory) : [];
+  const keyFiles = checkLocalEntry(keyDirectory, 'directory') ? readdirSync(keyDirectory) : [];
   const names = name ? [`${name}${METADATA_SUFFIX}`] : keyFiles.filter((path) => path.endsWith(METADATA_SUFFIX));
   const candidates = names.map((path) => readJson(resolve(keyDirectory, path), keyMetadataSchema))
     .filter((metadata) => metadata?.role === role);
@@ -49,7 +50,9 @@ export function selectKey(store: string, role: KeyRole, name?: string): Keypair 
     throw new Error(`Choose one ${role} signing key with --key <name>, or create one with pvs keygen`);
   }
   const metadata = candidates[0];
-  const key = loadKeypair(resolve(keyDirectory, `${metadata.name}${KEYPAIR_SUFFIX}`));
+  const keyPath = resolve(keyDirectory, `${metadata.name}${KEYPAIR_SUFFIX}`);
+  checkLocalEntry(keyPath, 'file');
+  const key = loadKeypair(keyPath);
   if (key.publicKey.toBase58() !== metadata.publicKey) throw new Error('Signing key does not match its public metadata');
   return key;
 }

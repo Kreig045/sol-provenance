@@ -46,6 +46,7 @@ function u64(value: string): Buffer {
 
 export async function connect(network: Network, endpoint?: string): Promise<Connection> {
   const url = new URL(endpoint ?? ENDPOINTS[network]);
+  if (url.username || url.password) throw new Error('RPC URLs must not include credentials');
   if (network === 'localnet' && (
     !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !['http:', 'https:'].includes(url.protocol)
   )) throw new Error('Localnet RPC must use a loopback address');
@@ -54,7 +55,9 @@ export async function connect(network: Network, endpoint?: string): Promise<Conn
   }
   const connection = new Connection(url.toString(), {
     commitment: 'finalized', disableRetryOnRateLimit: true,
-    fetchMiddleware: (input, init, fetch) => fetch(input, { ...init, signal: AbortSignal.timeout(RPC_TIMEOUT_MS) }),
+    fetchMiddleware: (input, init, fetch) => fetch(input, {
+      ...init, redirect: 'error', signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+    }),
   });
   if (network === 'devnet' && await connection.getGenesisHash() !== DEVNET_GENESIS) {
     throw new Error('The RPC genesis hash differs from the expected Solana Devnet cluster');

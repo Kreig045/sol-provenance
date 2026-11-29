@@ -17,7 +17,7 @@ The prototype provides cryptographic attestation, accountability and tamper-evid
 3. **Enforce.** The guard holds the program's upgrade authority and calls the Solana loader only if the buffer matches the approved release for that program.
 4. **Verify.** After the upgrade, compare the installed executable with the approval and verify any attached audit attestations.
 
-The [upgrade example](docs/english/architecture.md#upgrade-example) follows a release from a Git commit to the installed program. The [roadmap](docs/english/roadmap.md) starts with a Devnet demo in which the approved binary installs and a different binary is rejected. The [upgrade guard specification](docs/english/upgrade-guard.md) describes the authority model, byte checks and recovery.
+The [upgrade example](docs/english/architecture.md#upgrade-example) follows a release from a Git commit to the installed program. The [roadmap](docs/english/roadmap.md) covers the local checks and the Devnet demonstration of an accepted and a rejected upgrade. The [upgrade guard specification](docs/english/upgrade-guard.md) describes the authority model, byte checks and recovery.
 
 ## Quickstart
 

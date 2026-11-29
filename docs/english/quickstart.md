@@ -22,7 +22,7 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 ## Run the portable Windows x64 demo
 
-Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner uses loopback ports 18899–18902 and creates a temporary ledger and payer for this run.
+Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner connects to `127.0.0.1:18899` and creates a temporary ledger and payer. Agave listens on all interfaces for RPC and WebSocket connections on ports 18899 and 18900. Run the demo on a trusted network or block inbound access to those ports.
 
 Use `pvs.cmd --help` to see the bundled CLI commands. Run it from your Git working tree to sign or verify your own commits.
 

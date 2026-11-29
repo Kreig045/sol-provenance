@@ -4,4 +4,6 @@
 
 혼합 기여에는 `--ai-lines`와 `--human-lines`를 함께 지정합니다. 네트워크 검증에는 `--network`와 신뢰할 수 있는 `--authority`가 필요하며 Devnet에서는 `--program-id`도 지정합니다. `--artifact`로 파일 해시를 기록하거나 대조합니다. 전체 옵션은 `pvs --help`에서 확인합니다.
 
+`artifactHashMatches`는 파일 해시가 영수증과 일치함을 나타냅니다. `artifactVerified`에는 `--network`를 통한 최종 확정 릴리스 검증도 필요합니다.
+
 [빠른 시작](quickstart.md) · [아키텍처](architecture.md) · [CLI 참조](cli-reference.md) · [보안 모델](security-model.md)

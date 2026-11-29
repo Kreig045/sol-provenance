@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -132,6 +132,20 @@ test('counts added lines and signs same input idempotently', (context) => {
   expectFail(/already has a different attestation/, ...sign, '--ai-lines', '1', '--human-lines', '1');
 });
 
+test('rejects redirected provenance directories', (context) => {
+  const fixture = project(context);
+  const destination = join(fixture.repo, 'other-store');
+  const store = join(fixture.repo, '.provenance');
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  mkdirSync(destination);
+  symlinkSync(destination, store, linkType);
+  fixture.expectFail(/Expected a regular directory/, 'init', '--repo-id', 'redirected');
+  rmSync(store);
+  fixture.pvs('init', '--repo-id', 'local');
+  symlinkSync(destination, join(store, 'keys'), linkType);
+  fixture.expectFail(/Expected a regular directory/, 'keygen', '--role', 'human', '--name', 'reviewer');
+});
+
 test('anchors a five-commit bundle, recovers its receipt, and verifies the finalized transaction and artifact',
   { skip: !(payer && (rpcUrl || network === 'devnet')), timeout: 180_000 }, async (context) => {
     const fixture = project(context);
@@ -154,10 +168,21 @@ test('anchors a five-commit bundle, recovers its receipt, and verifies the final
     writeFileSync(join(store, 'pending-bundle.json'), pendingBundle);
     writeFileSync(join(store, 'pending-anchor.json'), savedDraft);
     assert.deepEqual(fixture.pvs(...anchorArgs), receipt);
+    const receiptsPath = join(store, 'releases.json');
+    const savedReceipts = readFileSync(receiptsPath, 'utf8');
+    writeFileSync(join(store, 'pending-anchor.json'), savedDraft);
+    writeFileSync(receiptsPath, JSON.stringify([{ ...JSON.parse(savedReceipts)[0], slot: receipt.slot + 1 }]));
+    fixture.expectFail(/The stored receipt does not match the finalized release/, ...anchorArgs);
+    writeFileSync(receiptsPath, savedReceipts);
+    assert.deepEqual(fixture.pvs(...anchorArgs), receipt);
+    const comparison = fixture.pvs('verify', '--commit', commits[0], '--artifact', artifact);
+    assert.equal(comparison.artifactHashMatches, true);
+    assert.equal(comparison.artifactVerified, false);
     const report = fixture.pvs('verify', '--commit', commits[0], ...chain, '--artifact', artifact);
     assert.equal(report.networkVerified, true);
     assert.equal(report.signature, receipt.signature);
     assert.equal(report.slot, receipt.slot);
+    assert.equal(report.artifactHashMatches, true);
     assert.equal(report.artifactVerified, true);
     writeFileSync(artifact, 'altered binary');
     fixture.expectFail(/artifact hash does not match/, 'verify', '--commit', commits[0], ...chain, '--artifact', artifact);

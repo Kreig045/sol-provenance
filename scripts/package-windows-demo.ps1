@@ -18,9 +18,9 @@ if (Test-Path -LiteralPath $archive) {
 
 $runtimes = @(
     @{
-        Name = 'node-v24.14.0-win-x64.zip'
-        Url = 'https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip'
-        Sha256 = '313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66'
+        Name = 'node-v24.22.3-win-x64.zip'
+        Url = 'https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip'
+        Sha256 = 'e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f'
     }
     @{
         Name = 'MinGit-2.56.1-64-bit.zip'
@@ -34,6 +34,12 @@ $runtimes = @(
     }
 )
 
+$agaveLicense = @{
+    Name = 'agave-2.3.13-LICENSE'
+    Url = 'https://raw.githubusercontent.com/anza-xyz/agave/v2.3.13/LICENSE'
+    Sha256 = '048838ecab23173fe6db9b3a4f5d9e2f5480b8692dfca556fed4aa039ca06bc8'
+}
+
 function Invoke-NativeCommand {
     param([string] $Command, [string[]] $Arguments)
     & $Command @Arguments
@@ -42,7 +48,7 @@ function Invoke-NativeCommand {
     }
 }
 
-function Get-CheckedArchive {
+function Get-CheckedDownload {
     param([hashtable] $Runtime)
     $cached = Join-Path $cache $Runtime.Name
     if ((Test-Path -LiteralPath $cached) -and (Get-FileHash -LiteralPath $cached).Hash -eq $Runtime.Sha256) {
@@ -81,13 +87,14 @@ try {
     New-Item -ItemType Directory -Path $bundleCli,$bundleNode,$bundleGit,$bundleAgave,(Join-Path $bundleCli 'test') -Force | Out-Null
     Copy-DemoPrograms $bundle
 
-    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedArchive $runtimes[0]), '-C', $stage)
-    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedArchive $runtimes[1]), '-C', $bundleGit)
-    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedArchive $runtimes[2]), '-C', $stage)
-    $node = Join-Path $stage 'node-v24.14.0-win-x64'
+    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedDownload $runtimes[0]), '-C', $stage)
+    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedDownload $runtimes[1]), '-C', $bundleGit)
+    Invoke-NativeCommand tar.exe @('-xf', (Get-CheckedDownload $runtimes[2]), '-C', $stage)
+    $node = Join-Path $stage ([IO.Path]::GetFileNameWithoutExtension($runtimes[0].Name))
     $agave = Join-Path $stage 'solana-release/bin'
     Copy-Item -LiteralPath (Join-Path $node 'node.exe'), (Join-Path $node 'LICENSE') -Destination $bundleNode
     Copy-Item -LiteralPath (Join-Path $agave 'solana.exe'), (Join-Path $agave 'solana-test-validator.exe') -Destination $bundleAgave
+    Copy-Item -LiteralPath (Get-CheckedDownload $agaveLicense) -Destination (Join-Path $bundleAgave 'LICENSE')
     Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination $bundle
     Copy-Item -LiteralPath (Join-Path $repository 'cli/test/run-local-demo.mjs') -Destination (Join-Path $bundleCli 'test')
     $fixture = 'tests/fixtures/upgrade-target'
@@ -129,10 +136,12 @@ exit /b %errorlevel%
 '@ | Set-Content -LiteralPath (Join-Path $bundle 'pvs.cmd') -Encoding Ascii
     @'
 Run run-demo.cmd to test an approved and a rejected upgrade on a local validator.
-The demo uses loopback ports 18899-18902 and writes a temporary validator ledger.
+The CLI connects to 127.0.0.1:18899 and the demo writes a temporary ledger.
+Agave's RPC and WebSocket listeners bind to all interfaces on ports 18899 and 18900.
+Run on a trusted network or block inbound access to those ports.
 Run pvs.cmd --help to use the bundled CLI in your own Git working tree.
 
-Node.js: https://nodejs.org/dist/v24.14.0/
+Node.js: https://nodejs.org/dist/v24.22.3/
 MinGit: https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.1
 Agave source and license: https://github.com/anza-xyz/agave/tree/v2.3.13
 '@ | Set-Content -LiteralPath (Join-Path $bundle 'README.txt') -Encoding Ascii

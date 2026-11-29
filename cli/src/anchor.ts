@@ -89,11 +89,18 @@ export async function anchorPendingBundle(
   }
   const completed = pending && receipts.find((receipt) => receipt.signature === pending.flight?.signature
     && receipt.bundle.merkleRoot === pending.merkleRoot && receipt.releaseIndex === pending.releaseIndex
-    && receipt.programId === pending.programId && receipt.authority === pending.authority && receipt.network === pending.network);
+    && receipt.programId === pending.programId && receipt.authority === pending.authority && receipt.network === pending.network
+    && receipt.signer === pending.signer && receipt.artifactHash === pending.artifactHash);
+  const repository = repositoryAddress(program, authority, repoId);
   if (completed) {
     assertBundle(completed.bundle, repoId, records);
+    const connection = await connect(network, options.rpcUrl);
+    const recovered = await recoverReceipt(connection, repository, pending, completed.bundle);
+    if (!recovered || recovered.slot !== completed.slot || recovered.releaseAddress !== completed.releaseAddress) {
+      throw new Error('The stored receipt does not match the finalized release');
+    }
     removePendingFiles(store);
-    return completed;
+    return recovered;
   }
   if (!bundle) throw new Error('Run pvs bundle before anchoring a release');
   assertBundle(bundle, repoId, records);
@@ -103,7 +110,6 @@ export async function anchorPendingBundle(
   }
 
   const connection = await connect(network, options.rpcUrl);
-  const repository = repositoryAddress(program, authority, repoId);
   const state = await readRepository(connection, program, repository, authority, repoId);
   const releaseCount = state?.releaseCount ?? '0';
   let target: PendingAnchor = pending ?? { ...binding, releaseIndex: releaseCount, merkleRoot: bundle.merkleRoot };

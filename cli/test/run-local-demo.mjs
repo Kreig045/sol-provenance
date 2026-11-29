@@ -30,8 +30,8 @@ const guardBinary = join(prefix, 'sol_provenance.so');
 const originalBinary = join(prefix, 'demo-v1', 'upgrade_target.so');
 const approvedBinary = join(prefix, 'demo-v2', 'upgrade_target.so');
 
-function command(cwd, executable, args) {
-  return execFileSync(executable, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
+function command(cwd, executable, args, env = process.env) {
+  return execFileSync(executable, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
 }
 
 function writeKey(directory, name, keypair) {
@@ -80,15 +80,20 @@ function startValidator(directory, payer, target, authority) {
   return spawn('solana-test-validator', [
     // Agave 2.3.13 otherwise creates a log symlink, which requires extra privileges on Windows.
     '--log', '--ledger', join(directory, 'ledger'), '--bind-address', '127.0.0.1', '--gossip-host', '127.0.0.1',
-    '--rpc-port', String(rpcPort), '--faucet-port', String(rpcPort + 2), '--gossip-port', String(rpcPort + 3),
+    '--rpc-port', String(rpcPort), '--gossip-port', String(rpcPort + 3), '--faucet-port', '0', '--faucet-sol', '0',
     '--mint', payer.toBase58(), '--upgradeable-program', guard.toBase58(), guardBinary, 'none',
     '--upgradeable-program', target.toBase58(), originalBinary, authority.toBase58(),
   ], { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 }
 
 function anchorRelease(directory, payerPath, authority) {
-  const git = (...args) => command(directory, 'git', args);
-  const pvs = (...args) => JSON.parse(command(directory, process.execPath, [pvsCli, ...args]));
+  const userGitConfig = join(directory, 'gitconfig');
+  writeFileSync(userGitConfig, '', { flag: 'wx' });
+  const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_')));
+  gitEnv.GIT_CONFIG_NOSYSTEM = '1';
+  gitEnv.GIT_CONFIG_GLOBAL = userGitConfig;
+  const git = (...args) => command(directory, 'git', args, gitEnv);
+  const pvs = (...args) => JSON.parse(command(directory, process.execPath, [pvsCli, ...args], gitEnv));
   git('init', '--quiet');
   git('config', 'core.hooksPath', '.git/hooks');
   git('config', 'core.autocrlf', 'false');
@@ -192,7 +197,7 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
 
 async function run() {
   for (const file of [guardBinary, originalBinary, approvedBinary]) readFileSync(file);
-  for (const offset of [0, 1, 2, 3]) await requireAvailablePort(rpcPort + offset);
+  for (const offset of [0, 1, 3]) await requireAvailablePort(rpcPort + offset);
   const temp = realpathSync(tmpdir());
   const directory = mkdtempSync(join(temp, 'sol-provenance-demo-'));
   let validator;
