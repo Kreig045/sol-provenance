@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 La [demostración completa](../english/quickstart.md#run-the-full-prototype) firma cinco commits, publica un anclaje y verifica la transacción, el artefacto y la detección de cambios en el registro.
 
-[Arquitectura](architecture.md) · [Referencia de la CLI](cli-reference.md) · [Modelo de seguridad](security-model.md)
+[Arquitectura](architecture.md) · [Referencia de la CLI](cli-reference.md) · [Modelo de seguridad](security-model.md) · [Hoja de ruta](roadmap.md) · [Especificación del guardián de actualizaciones](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## Demostración local
+
+La demostración firma cinco commits, ancla un registro de lanzamiento y verifica la transacción finalizada y el artefacto. También comprueba que se detecten cambios en el registro firmado o en el artefacto. Los [comandos de la demostración](../english/quickstart.md#run-the-full-prototype) están disponibles en inglés.

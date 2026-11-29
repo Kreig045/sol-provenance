@@ -6,4 +6,4 @@ Las hojas se ordenan por el identificador completo del commit. El hash de una ho
 
 Solana guarda la raíz, el número de commits, la proporción declarada, la clave del mantenedor, el hash opcional del artefacto y la ranura. Al reintentar, el cliente conserva el índice de la publicación pendiente.
 
-[Inicio rápido](quickstart.md) · [Arquitectura](architecture.md) · [Referencia de la CLI](cli-reference.md) · [Modelo de seguridad](security-model.md)
+[Inicio rápido](quickstart.md) · [Arquitectura](architecture.md) · [Referencia de la CLI](cli-reference.md) · [Modelo de seguridad](security-model.md) · [Hoja de ruta](roadmap.md) · [Especificación del guardián de actualizaciones](upgrade-guard.md)

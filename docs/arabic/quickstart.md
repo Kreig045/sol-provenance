@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [العرض الكامل](../english/quickstart.md#run-the-full-prototype) يوقّع خمسة التزامات وينشر تثبيتاً واحداً ويفحص المعاملة والناتج وتغيير السجل.
 
-[البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md)
+[البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md) · [خارطة الطريق](roadmap.md) · [مواصفات حارس الترقية](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## العرض المحلي
+
+يوقّع العرض خمسة إيداعات، ويثبّت سجل إصدار واحدًا، ويتحقق من معاملة الإصدار بعد تأكيدها نهائيًا ومن ملف البناء. ويختبر رفض السجل والملف عند تعديلهما. راجع [أوامر تشغيل العرض](../english/quickstart.md#run-the-full-prototype) بالإنجليزية.

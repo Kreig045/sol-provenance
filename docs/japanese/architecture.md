@@ -6,4 +6,4 @@ Ed25519 署名には、リポジトリ ID、Git コミットのオブジェク�
 
 Solana にルート、コミット数、AI の申告寄与率、メンテナー鍵、任意の成果物ハッシュ、実行スロットを記録します。再送では同じリリースインデックスを使います。
 
-[クイックスタート](quickstart.md) · [アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md)
+[クイックスタート](quickstart.md) · [アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md) · [ロードマップ](roadmap.md) · [アップグレードガード仕様](upgrade-guard.md)

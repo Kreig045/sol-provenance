@@ -6,4 +6,4 @@ Ed25519 서명은 저장소 ID, Git 커밋의 객체 ID와 SHA‑256, 서명 키
 
 Solana에는 루트, 커밋 수, 신고된 AI 비율, 유지보수 담당자 키, 선택적 아티팩트 해시, 실행 슬롯이 기록됩니다. 재시도 시 같은 릴리스 인덱스를 사용합니다.
 
-[빠른 시작](quickstart.md) · [아키텍처](architecture.md) · [CLI 참조](cli-reference.md) · [보안 모델](security-model.md)
+[빠른 시작](quickstart.md) · [아키텍처](architecture.md) · [CLI 참조](cli-reference.md) · [보안 모델](security-model.md) · [로드맵](roadmap.md) · [업그레이드 가드 명세](upgrade-guard.md)

@@ -6,4 +6,4 @@ Les feuilles sont triées par identifiant de commit complet. Leur calcul commenc
 
 Solana conserve la racine, le nombre de commits, la part déclarée de l’IA, la clé du responsable, le hachage facultatif de l’artefact et le créneau d’exécution. Le client réutilise l’indice de publication lors d’une nouvelle tentative.
 
-[Démarrage rapide](quickstart.md) · [Architecture](architecture.md) · [Référence de la CLI](cli-reference.md) · [Modèle de sécurité](security-model.md)
+[Démarrage rapide](quickstart.md) · [Architecture](architecture.md) · [Référence de la CLI](cli-reference.md) · [Modèle de sécurité](security-model.md) · [Feuille de route](roadmap.md) · [Spécification du garde de mise à niveau](upgrade-guard.md)

@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [전체 데모](../english/quickstart.md#run-the-full-prototype)는 커밋 다섯 개에 서명해 앵커 하나를 게시하고, 확정된 트랜잭션과 아티팩트 및 원장 변조 탐지를 검증합니다.
 
-[아키텍처](architecture.md) · [CLI 참조](cli-reference.md) · [보안 모델](security-model.md)
+[아키텍처](architecture.md) · [CLI 참조](cli-reference.md) · [보안 모델](security-model.md) · [로드맵](roadmap.md) · [업그레이드 가드 명세](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## 로컬 데모
+
+데모에서는 커밋 5개에 서명하고 릴리스 기록 하나를 앵커링한 뒤, 최종 확정된 트랜잭션과 빌드 산출물을 검증합니다. 서명된 기록이나 산출물이 바뀌면 검증이 실패하는 것도 확인합니다. [데모 실행 명령](../english/quickstart.md#run-the-full-prototype)은 영어 문서에 있습니다.

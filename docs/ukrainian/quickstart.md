@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [Повна демонстрація](../english/quickstart.md#run-the-full-prototype) підписує п’ять комітів, створює один якір і перевіряє транзакцію, артефакт та змінений журнал.
 
-[Архітектура](architecture.md) · [Довідка CLI](cli-reference.md) · [Модель безпеки](security-model.md)
+[Архітектура](architecture.md) · [Довідка CLI](cli-reference.md) · [Модель безпеки](security-model.md) · [Дорожня карта](roadmap.md) · [Специфікація шлюзу оновлень](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## Локальне демо
+
+Демо підписує п’ять комітів, закріплює один запис релізу й перевіряє фіналізовану транзакцію та артефакт збірки. Воно також показує, що змінений підписаний журнал або артефакт не проходить перевірку. [Команди запуску демо](../english/quickstart.md#run-the-full-prototype) доступні англійською.

@@ -6,4 +6,4 @@
 
 تسجل Solana الجذر وعدد الالتزامات والحصة المعلنة ومفتاح المشرف وبصمة الناتج الاختيارية وفتحة التنفيذ. تستعمل إعادة المحاولة فهرس الإصدار نفسه.
 
-[البدء السريع](quickstart.md) · [البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md)
+[البدء السريع](quickstart.md) · [البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md) · [خارطة الطريق](roadmap.md) · [مواصفات حارس الترقية](upgrade-guard.md)

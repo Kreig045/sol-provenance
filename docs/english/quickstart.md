@@ -40,4 +40,4 @@ PVS_TEST_PAYER="$PWD/target/demo/payer.keypair.json" npm --prefix cli test
 
 The network test publishes five signed commits in one release and binds the compiled program binary to its receipt. It prints the release address, transaction, and slot, recovers the same receipt after an interrupted submission, and rejects both an altered ledger and an altered artifact. To run against your deployed Devnet program, set `PVS_TEST_NETWORK=devnet`, `PVS_TEST_PROGRAM` to the program ID, and `PVS_TEST_PAYER` to a dedicated funded Devnet keypair. The program build's declared ID must match the deployment address. Use an absolute `PVS_TEST_ARTIFACT` path if the binary was built elsewhere.
 
-See the [CLI reference](cli-reference.md), [architecture](architecture.md), and [security model](security-model.md).
+See the [CLI reference](cli-reference.md), [architecture](architecture.md), and [security model](security-model.md). The [roadmap](roadmap.md) and [upgrade guard specification](upgrade-guard.md) describe upcoming work.

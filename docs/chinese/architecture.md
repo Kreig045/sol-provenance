@@ -6,4 +6,4 @@ Ed25519 签名覆盖仓库标识、Git 提交对象标识及其 SHA‑256、签�
 
 Solana 记录默克尔根、提交数、声明的 AI 占比、维护者密钥、可选产物散列及执行槽位。重试使用原发布索引。
 
-[快速开始](quickstart.md) · [架构](architecture.md) · [命令行参考](cli-reference.md) · [安全模型](security-model.md)
+[快速开始](quickstart.md) · [架构](architecture.md) · [命令行参考](cli-reference.md) · [安全模型](security-model.md) · [路线图](roadmap.md) · [升级守卫规范](upgrade-guard.md)

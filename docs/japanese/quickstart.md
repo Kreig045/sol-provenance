@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [一連のデモ](../english/quickstart.md#run-the-full-prototype)では、5 個のコミットを署名して 1 件のアンカーを記録し、確定したトランザクション、成果物、台帳の改変検出を確認します。
 
-[アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md)
+[アーキテクチャ](architecture.md) · [CLI リファレンス](cli-reference.md) · [セキュリティモデル](security-model.md) · [ロードマップ](roadmap.md) · [アップグレードガード仕様](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## ローカルデモ
+
+デモでは 5 つのコミットに署名し、リリースを一度アンカーして、確定したトランザクションとビルド成果物を検証します。署名済み記録や成果物を改変した場合は検証が失敗することも確認します。[デモの実行コマンド](../english/quickstart.md#run-the-full-prototype)は英語版にあります。

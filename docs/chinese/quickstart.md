@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 [完整演示](../english/quickstart.md#run-the-full-prototype)签署五次提交，发布一个链上锚点，并检查最终交易、构建产物和日志篡改。
 
-[架构](architecture.md) · [命令行参考](cli-reference.md) · [安全模型](security-model.md)
+[架构](architecture.md) · [命令行参考](cli-reference.md) · [安全模型](security-model.md) · [路线图](roadmap.md) · [升级守卫规范](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## 本地演示
+
+演示为五个提交签名，锚定一条发布记录，验证已最终确认的发布交易及构建产物，并检查记录或产物被修改时能否拒绝。请参阅[演示命令](../english/quickstart.md#run-the-full-prototype)（英文）。

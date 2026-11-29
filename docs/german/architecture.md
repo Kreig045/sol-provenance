@@ -6,4 +6,4 @@ Die Blätter sind nach vollständiger Commit-ID sortiert. Eine Blattberechnung b
 
 Solana speichert die Wurzel, die Anzahl der Commits, den gemeldeten KI-Anteil, den Schlüssel des Maintainers, den optionalen Artefakt-Hash und den Slot. Ein Wiederholungsversuch behält den Veröffentlichungsindex.
 
-[Schnellstart](quickstart.md) · [Architektur](architecture.md) · [CLI-Referenz](cli-reference.md) · [Sicherheitsmodell](security-model.md)
+[Schnellstart](quickstart.md) · [Architektur](architecture.md) · [CLI-Referenz](cli-reference.md) · [Sicherheitsmodell](security-model.md) · [Roadmap](roadmap.md) · [Spezifikation der Upgrade-Sperre](upgrade-guard.md)

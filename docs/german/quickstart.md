@@ -11,4 +11,10 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 Die [vollständige Demo](../english/quickstart.md#run-the-full-prototype) signiert fünf Commits, veröffentlicht einen Anker und prüft Transaktion, Artefakt und Manipulation des Protokolls.
 
-[Architektur](architecture.md) · [CLI-Referenz](cli-reference.md) · [Sicherheitsmodell](security-model.md)
+[Architektur](architecture.md) · [CLI-Referenz](cli-reference.md) · [Sicherheitsmodell](security-model.md) · [Roadmap](roadmap.md) · [Spezifikation der Upgrade-Sperre](upgrade-guard.md)
+
+<a name="local-demo"></a>
+
+## Lokale Demo
+
+Die Demo signiert fünf Commits, verankert einen Release und prüft die finalisierte Transaktion und die Build-Datei. Sie zeigt auch, dass Änderungen am signierten Verlauf oder an der Datei erkannt werden. Die [Befehle für die Demo](../english/quickstart.md#run-the-full-prototype) sind auf Englisch verfügbar.
