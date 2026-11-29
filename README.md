@@ -10,6 +10,8 @@ Contributors can sign Git commit attestations offline and anchor a batch in one 
 
 The prototype provides cryptographic attestation, accountability and tamper-evidence. A signature identifies the signing key and binds it to the signed bytes. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
 
+The [verified Devnet demo](docs/english/quickstart.md#devnet-results) records one rejected upgrade and one successful upgrade under the same approval. The installed executable matches the approved SHA-256.
+
 ## Planned upgrade workflow
 
 1. **Build.** Use a pinned source revision and link the executable hash to the release.
@@ -22,6 +24,8 @@ The [upgrade example](docs/english/architecture.md#upgrade-example) follows a re
 ## Quickstart
 
 On Windows x64, the [portable demo](docs/english/quickstart.md#windows-demo) runs the CLI and a local guarded upgrade from an unpacked archive. Its single-approver flow is for testing with disposable programs and keys.
+
+On Linux x86_64, [build and run the same demo](docs/english/quickstart.md#linux-demo) from a clean checkout with Rust, Agave, Node.js and Git.
 
 Install and build the CLI with `npm --prefix cli ci` and `npm --prefix cli run build`. With Node.js 22 or later, use `node /absolute/path/to/cli/dist/index.js` as `pvs`. Start in a Git repository with at least one commit.
 

@@ -4,13 +4,13 @@ El prototipo actual firma atestaciones de commits de Git, las ancla en Solana en
 
 ## Comprobaciones locales antes de Devnet
 
-Compila desde un clon limpio. Ejecuta la CLI y la demostración local de actualización con el [paquete portátil para Windows x64](quickstart.md#windows-demo). Registra la revisión exacta, las versiones de las herramientas y los hashes de los archivos SBF. Comprueba que un búfer distinto deja instalada la v1 y que la misma aprobación permite instalar la v2. La ejecución en Devnet será la última comprobación antes de presentar la solicitud.
+La demostración local funcionó en Windows x64 y Linux x86_64. La [guía de inicio rápido](quickstart.md) cubre ambos entornos y comprueba que se rechaza el binario incorrecto y se instala el aprobado.
 
 ## Demostración en Devnet
 
-Usa un programa de prueba sencillo de Anchor con dos versiones que se puedan distinguir. Compila ambas desde un clon limpio y aprueba el hash de una de ellas. Ejecuta la actualización a través de un PDA del guardián que tenga la autoridad de actualización sobre el programa de prueba.
+El [resultado verificado en Devnet](../english/quickstart.md#devnet-results) registra las direcciones de los programas, las transacciones de rechazo y actualización y el hash del binario instalado.
 
-Publica el Program ID, los comandos, el registro de lanzamiento firmado y las firmas de las transacciones. El binario aprobado debe instalarse. Si se presenta otro binario con la misma aprobación, el guardián debe rechazarlo antes de llamar al cargador. Comprueba la versión instalada y los bytes del ejecutable después de cada intento. Registra el tamaño del binario y las unidades de cómputo consumidas por la transacción exitosa.
+El programa de prueba conservó la v1 tras el rechazo e instaló la v2 con la misma aprobación.
 
 La demostración cubre un solo proceso de aprobación. Los hitos financiados abarcan la gobernanza del equipo, los controles de producción y la adopción por otros equipos.
 

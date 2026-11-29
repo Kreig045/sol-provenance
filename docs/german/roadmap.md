@@ -4,13 +4,13 @@ Der aktuelle Prototyp signiert Attestierungen für Git-Commits, verankert sie ge
 
 ## Lokale Prüfungen vor Devnet
 
-Bauen Sie das Projekt aus einem frischen Klon. Führen Sie CLI und lokale Upgrade-Demo mit dem [portablen Paket für Windows x64](quickstart.md#windows-demo) aus. Halten Sie Revision, Werkzeugversionen und SBF-Dateihashes fest. Prüfen Sie, dass ein abweichender Puffer v1 unverändert lässt und dieselbe Freigabe anschließend v2 installiert. Der Devnet-Lauf ist die letzte Prüfung vor der Antragstellung.
+Die lokale Demo lief erfolgreich auf Windows x64 und Linux x86_64. Die [Kurzanleitung](quickstart.md) beschreibt beide Wege und prüft die Ablehnung der falschen und die Installation der freigegebenen Binärdatei.
 
 ## Devnet-Demo
 
-Verwenden Sie ein kleines Anchor-Testprogramm mit zwei unterscheidbaren Versionen. Bauen Sie beide aus einem frischen Klon und geben Sie den Hash einer Version frei. Führen Sie das Upgrade über die PDA der Upgrade-Sperre aus, der die Upgrade-Berechtigung des Testprogramms übertragen wurde.
+Das [verifizierte Devnet-Ergebnis](../english/quickstart.md#devnet-results) enthält die Programmadressen, beide Transaktionen und den Hash der installierten Binärdatei.
 
-Veröffentlichen Sie die Program ID, die Befehle, den signierten Release-Datensatz und die Transaktionssignaturen. Die freigegebene Binärdatei muss installiert werden. Eine andere Binärdatei muss bei derselben Release-Freigabe vor dem Aufruf des Loaders abgewiesen werden. Prüfen Sie nach jedem Versuch die installierte Version und die ausführbaren Bytes. Halten Sie die Dateigröße und die verbrauchten Compute Units der erfolgreichen Transaktion fest.
+Das Testprogramm behielt nach der Ablehnung v1 und installierte anschließend v2 mit derselben Freigabe.
 
 Die Demo umfasst einen einzelnen Freigabeablauf. Die geförderten Meilensteine betreffen die Verwaltung im Team, Schutzmaßnahmen für den Produktivbetrieb und die Einführung durch weitere Teams.
 

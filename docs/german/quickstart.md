@@ -19,6 +19,8 @@ Die [vollständige Demo](../english/quickstart.md#run-the-full-prototype) signie
 
 Entpacken Sie das portable Windows-x64-Paket und starten Sie `run-demo.cmd`. Das Paket enthält die Werkzeuge und SBF-Dateien und startet einen lokalen Validator. Siehe [Start- und Paketanleitung](../english/quickstart.md#windows-demo).
 
+[Lokale Demo unter Linux x86_64 bauen und ausführen](../english/quickstart.md#linux-demo).
+
 <a name="local-demo"></a>
 
 ## Lokale Demo

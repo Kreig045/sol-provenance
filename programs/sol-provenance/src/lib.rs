@@ -5,7 +5,10 @@ use solana_sha256_hasher::hash;
 mod upgrade_demo;
 pub use upgrade_demo::*;
 
+#[cfg(not(feature = "devnet-demo"))]
 declare_id!("7o9e6sPey2A9UwwYkQkPkBvyk7QEnUhwPb7LfetEJad2");
+#[cfg(feature = "devnet-demo")]
+declare_id!("AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj");
 
 const MAX_REPO_ID_BYTES: usize = 128;
 const MAX_MAINTAINERS: usize = 16;

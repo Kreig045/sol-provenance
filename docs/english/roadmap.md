@@ -4,13 +4,13 @@ The current prototype signs Git commit attestations, anchors a batch on Solana, 
 
 ## Local checks before Devnet
 
-Rebuild from a clean checkout. Run the CLI and the local upgrade demo using the [portable Windows x64 package](quickstart.md#windows-demo). Record the exact revision, tool versions and SBF artifact hashes. Check that a wrong buffer leaves v1 installed and that the same approval still installs v2. Keep the Devnet run as the last check before submission.
+The local upgrade demo passed on Windows x64 and Linux x86_64. The [quickstart](quickstart.md) covers both paths and checks that the wrong binary is rejected and the approved binary installs.
 
 ## Devnet demo
 
-Use a small Anchor test program with two distinguishable versions. Build both from a clean clone and approve the hash of one version. Run the upgrade through a guard PDA that holds the test program's upgrade authority.
+The [verified Devnet run](quickstart.md#devnet-results) records both program addresses, the signed release, the rejected and successful transactions, and the installed executable hash.
 
-Publish the Program ID, commands, signed release record and transaction signatures. The approved binary must install, and a different binary offered under the same release approval must fail in the guard before the loader is called. Check the installed version and executable bytes after each attempt. Record the binary size and compute units used by the successful transaction.
+The fixture retained v1 after the rejection and installed v2 under the same approval. The results record the executable size and the successful transaction’s compute usage.
 
 This demo exercises a single approval flow. The funded milestones cover team governance, production safeguards and adoption.
 

@@ -19,6 +19,8 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 فكّ ضغط حزمة Windows x64 وشغّل `run-demo.cmd`. تحتوي الحزمة على الأدوات وملفات SBF وتشغّل مُدقّقًا محليًا. راجع [تعليمات التشغيل وبناء الحزمة](../english/quickstart.md#windows-demo).
 
+[بناء العرض المحلي وتشغيله على Linux x86_64](../english/quickstart.md#linux-demo).
+
 <a name="local-demo"></a>
 
 ## العرض المحلي

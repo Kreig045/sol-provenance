@@ -4,13 +4,13 @@ O protótipo atual assina atestações de commits do Git, ancora um lote na Sola
 
 ## Verificações locais antes da Devnet
 
-Compile a partir de um clone limpo. Use o [pacote portátil para Windows x64](quickstart.md#windows-demo) para executar a CLI e a demonstração local de atualização. Registre a revisão exata, as versões das ferramentas e os hashes dos arquivos SBF. Confira se um buffer diferente mantém a v1 instalada e se a mesma aprovação ainda permite instalar a v2. A execução na Devnet é a última verificação antes do envio.
+A demonstração local passou no Windows x64 e no Linux x86_64. O [guia de início rápido](quickstart.md) cobre os dois ambientes e verifica a rejeição do binário incorreto e a instalação do binário aprovado.
 
 ## Demonstração na Devnet
 
-Use um programa de teste pequeno em Anchor com duas versões distinguíveis. Compile as duas a partir de um clone limpo e aprove o hash de uma delas. Execute a atualização por meio de uma PDA do guardião que detenha a autoridade de atualização do programa de teste.
+O [resultado verificado na Devnet](../english/quickstart.md#devnet-results) registra os endereços dos programas, as transações de rejeição e atualização e o hash do binário instalado.
 
-Publique o Program ID, os comandos, o registro de versão assinado e as assinaturas das transações. O binário aprovado deve ser instalado. Se outro binário for apresentado com a mesma aprovação, o guardião deve rejeitá-lo antes de chamar o carregador. Confira a versão instalada e os bytes do executável após cada tentativa. Registre o tamanho do binário e as unidades de computação consumidas na transação bem-sucedida.
+O programa de teste manteve a v1 após a rejeição e instalou a v2 com a mesma aprovação.
 
 A demonstração cobre um único fluxo de aprovação. Os marcos financiados tratam da governança em equipe, dos controles de produção e da adoção por outras equipes.
 

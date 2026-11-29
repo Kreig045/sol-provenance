@@ -19,6 +19,8 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 Розпакуйте переносний пакет для Windows x64 і запустіть `run-demo.cmd`. Пакет містить інструменти та файли SBF і запускає локальний валідатор. Див. [інструкцію із запуску та підготовки пакета](../english/quickstart.md#windows-demo).
 
+[Збірка й запуск локального демо в Linux x86_64](../english/quickstart.md#linux-demo).
+
 <a name="local-demo"></a>
 
 ## Локальне демо

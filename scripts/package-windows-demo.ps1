@@ -136,6 +136,8 @@ exit /b %errorlevel%
 '@ | Set-Content -LiteralPath (Join-Path $bundle 'pvs.cmd') -Encoding Ascii
     @'
 Run run-demo.cmd to test an approved and a rejected upgrade on a local validator.
+The bundled Agave binaries require the Microsoft Visual C++ v14 Redistributable (x64).
+Get it from https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/
 The CLI connects to 127.0.0.1:18899 and the demo writes a temporary ledger.
 Agave's RPC and WebSocket listeners bind to all interfaces on ports 18899 and 18900.
 Run on a trusted network or block inbound access to those ports.

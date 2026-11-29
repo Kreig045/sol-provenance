@@ -19,6 +19,8 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 Windows x64 ポータブルパッケージを展開し、`run-demo.cmd` を実行します。ツールと SBF ファイルが同梱され、ローカルバリデーターが起動します。[実行とパッケージ作成の手順](../english/quickstart.md#windows-demo)を参照してください。
 
+[Linux x86_64 でローカルデモをビルドして実行する](../english/quickstart.md#linux-demo)。
+
 <a name="local-demo"></a>
 
 ## ローカルデモ

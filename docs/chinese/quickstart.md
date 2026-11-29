@@ -19,6 +19,8 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 解压 Windows x64 便携包后运行 `run-demo.cmd`。包内含工具和 SBF 文件，演示会启动本地验证节点。参阅[运行与打包说明](../english/quickstart.md#windows-demo)。
 
+[在 Linux x86_64 上构建和运行本地演示](../english/quickstart.md#linux-demo)。
+
 <a name="local-demo"></a>
 
 ## 本地演示

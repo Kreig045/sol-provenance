@@ -1,0 +1,80 @@
+{
+  "network": "devnet",
+  "guard": {
+    "address": "AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj",
+    "deployment": "LqtZFkEeJCATpcTKpF59cNfHnZMvqnkP4ufji5PV2LRQykDZqZeRTRuARNbmar4nGbc4DGVTYUTjvBivzECCGWD",
+    "sha256": "58c04131323b6dd09914b9ed0f187400178893b3d1c721edeaf76d34eb5fc148"
+  },
+  "target": {
+    "address": "B5njAAbECjnH7bbTvNbQQekiFufTJ1SSvHhbNdaiPjRv",
+    "deployment": "3eFPG2aRyGpm8DAgM3z14tratsH2CJqUdDqZXc5yT5ZRF33feJHPn6KfzpwcY11saj7LTsTGEnCw38woLS7pXY3U",
+    "programData": "6ctaxNjpYGdeQVf2D2aCM6wAG5qowZuHrUfgzwcuFL5b",
+    "upgradeAuthority": "BRTXJnhtvQbgWB5yUjNkw4p1kQLrTwaZFtFndKNtGYuU",
+    "executableBytes": 19704,
+    "originalSha256": "ef4b402f600281f0a740febe42ee12aa20042f578d76e09f5c383ad03b4278f1"
+  },
+  "release": {
+    "network": "devnet",
+    "programId": "AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj",
+    "authority": "ELFA78JU3A6KKEGhoEBEyPqtTu7NmwvZ4okzwo2rGQuh",
+    "releaseIndex": "0",
+    "signer": "ELFA78JU3A6KKEGhoEBEyPqtTu7NmwvZ4okzwo2rGQuh",
+    "artifactHash": "8128b75e7a11d24142cfb798163ce77cf591c646a19453aca6534e94da9ef391",
+    "releaseAddress": "8JgR8VgouTeCEj5t5hgeSMzct68xZXFh6FPdsNTSssm1",
+    "signature": "4fukqxZF2rmA5Edn8LtsDtp9J1cf9arijkNg8BfUjg9JbNthq5yDMJMTzVCVvPN7ZokQ2Jxofxpqw2yNpgHBM29H",
+    "slot": 527651184,
+    "bundle": {
+      "version": 1,
+      "repoId": "devnet-upgrade-demo-B5njAAbECjnH7bbTvNbQQekiFufTJ1SSvHhbNdaiPjRv",
+      "merkleRoot": "5a7b8ba21e7a0dd1e3af8e14192ed029dfe14d72c2f57e9ead33fddfbbbee3e1",
+      "commitCount": 1,
+      "aiBps": 0,
+      "entries": [
+        {
+          "record": {
+            "payload": {
+              "version": 1,
+              "repoId": "devnet-upgrade-demo-B5njAAbECjnH7bbTvNbQQekiFufTJ1SSvHhbNdaiPjRv",
+              "commit": "5eb416130c2081f951985f2bf8b2c12ec77a0e7e",
+              "commitDigest": "bfa4a63a1ceaa6b523f5a0c043ebe1fbdf3f477c946b22cb30a19b8d96d3887d",
+              "signer": "EYGsNDiHDGcR6ozpDeL6R3TwcWYkyczv6GuwMfk1nLrB",
+              "authorType": "human",
+              "aiLines": 0,
+              "humanLines": 121
+            },
+            "signature": "9b1cd5327929f1364b4c1e4f20ee0512176f4855fd947aba22c831c4746e02f8110747712f4dd4ebacf30e51297e8b626be8489c47df0e25b72936f1434cfe00"
+          },
+          "proof": []
+        }
+      ]
+    }
+  },
+  "attestation": {
+    "payload": {
+      "version": 1,
+      "repoId": "devnet-upgrade-demo-B5njAAbECjnH7bbTvNbQQekiFufTJ1SSvHhbNdaiPjRv",
+      "commit": "5eb416130c2081f951985f2bf8b2c12ec77a0e7e",
+      "commitDigest": "bfa4a63a1ceaa6b523f5a0c043ebe1fbdf3f477c946b22cb30a19b8d96d3887d",
+      "signer": "EYGsNDiHDGcR6ozpDeL6R3TwcWYkyczv6GuwMfk1nLrB",
+      "authorType": "human",
+      "aiLines": 0,
+      "humanLines": 121
+    },
+    "signature": "9b1cd5327929f1364b4c1e4f20ee0512176f4855fd947aba22c831c4746e02f8110747712f4dd4ebacf30e51297e8b626be8489c47df0e25b72936f1434cfe00"
+  },
+  "approval": {
+    "address": "CS2EVvxJGsUkm76yieLpBxVouQoTR7BpD7HzgQVUZ4dM",
+    "transaction": "Ceq6oXcQcs8KceVgpXH71kY6uMUTyLs7m1WKspaUMQjBMETQvGxDyZGi4vnnc3UmHV5BNewyYV3Vxfqs3tDsao9"
+  },
+  "rejected": {
+    "transaction": "3G2h5wZzt94E5ZQ3qAfnchB59iEj4iufc3grJnXfDLUvkWqbQYz8XvcxjbAZfLgbtMCATRCeEGZUsSAPnQSvzEvU",
+    "slot": 527651791,
+    "error": "ExecutableMismatch"
+  },
+  "upgraded": {
+    "transaction": "2EdyuY86YVnWhdTtoJ5XSXsm6FN4k2eEWJnBdCXVwp8sawt2UW3GvB1M13ZfQK8g4DFgKBVocrwgWnRpd1APE4W5",
+    "slot": 527651902,
+    "installedSha256": "8128b75e7a11d24142cfb798163ce77cf591c646a19453aca6534e94da9ef391",
+    "computeUnits": 38952
+  }
+}

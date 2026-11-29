@@ -19,6 +19,8 @@ La [démonstration complète](../english/quickstart.md#run-the-full-prototype) s
 
 Extrayez le paquet portable Windows x64 et lancez `run-demo.cmd`. Le paquet contient les outils et les fichiers SBF et lance un validateur local. Consultez les [instructions de lancement et de préparation](../english/quickstart.md#windows-demo).
 
+[Compiler et lancer la démonstration locale sous Linux x86_64](../english/quickstart.md#linux-demo).
+
 <a name="local-demo"></a>
 
 ## Démonstration locale

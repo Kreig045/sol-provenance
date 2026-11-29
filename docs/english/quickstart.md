@@ -24,21 +24,70 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner connects to `127.0.0.1:18899` and creates a temporary ledger and payer. Agave listens on all interfaces for RPC and WebSocket connections on ports 18899 and 18900. Run the demo on a trusted network or block inbound access to those ports.
 
+Agave requires the [Microsoft Visual C++ v14 Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). Install it first on a Windows PC that lacks the runtime.
+
 Use `pvs.cmd --help` to see the bundled CLI commands. Run it from your Git working tree to sign or verify your own commits.
 
 The output shows the signed fixture source commit, the release and approval addresses, both transaction signatures, the installed executable hash and the successful transaction's compute usage. The rejected transaction must leave v1 installed. The next transaction must install v2 with the same approval.
 
-To produce the archive, first build the SBF files from the project root using the pinned Linux toolchain:
+To produce the archive, use the SBF files built in the Linux steps below. From PowerShell, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows-demo.ps1` at the project root. Packaging downloads pinned runtime archives and npm dependencies.
+
+<a name="linux-demo"></a>
+
+## Build and run the local upgrade demo on Linux x86_64
+
+Use Rust 1.94, Agave CLI 2.3.13 (including `cargo-build-sbf` and `solana-test-validator`), Node.js 22 or later, and Git. Run these commands in a clean checkout.
 
 ```sh
+npm --prefix cli ci
+npm --prefix cli test
 cargo build-sbf --tools-version v1.52 --manifest-path programs/sol-provenance/Cargo.toml -- --locked
 cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-target/Cargo.toml \
   --sbf-out-dir target/deploy/demo-v1 -- --locked
 cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-target/Cargo.toml \
   --features version-two --sbf-out-dir target/deploy/demo-v2 -- --locked
+cargo test --locked
+node cli/test/run-local-demo.mjs
 ```
 
-From PowerShell, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows-demo.ps1` at the project root. The packaging step uses the network to obtain pinned runtime archives and the npm dependencies. The packaged demo runs locally.
+The runner starts a disposable validator and checks both upgrade outcomes. It uses the same SBF files as the Windows package. The validator opens TCP ports 18899 and 18900 as described above.
+
+<a name="devnet-results"></a>
+
+## Verified Devnet run
+
+The demonstration uses the [SolProvenance guard](https://explorer.solana.com/address/AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj?cluster=devnet) and one [disposable test program](https://explorer.solana.com/address/B5njAAbECjnH7bbTvNbQQekiFufTJ1SSvHhbNdaiPjRv?cluster=devnet).
+
+| Step | Verified result |
+| --- | --- |
+| [Anchor the release](https://explorer.solana.com/tx/4fukqxZF2rmA5Edn8LtsDtp9J1cf9arijkNg8BfUjg9JbNthq5yDMJMTzVCVvPN7ZokQ2Jxofxpqw2yNpgHBM29H?cluster=devnet) | The finalized record binds the signed source revision and the v2 executable hash. |
+| [Offer the wrong binary](https://explorer.solana.com/tx/3G2h5wZzt94E5ZQ3qAfnchB59iEj4iufc3grJnXfDLUvkWqbQYz8XvcxjbAZfLgbtMCATRCeEGZUsSAPnQSvzEvU?cluster=devnet) | The guard returned `ExecutableMismatch` before calling the loader. The installed bytes remained v1. |
+| [Offer the approved binary](https://explorer.solana.com/tx/2EdyuY86YVnWhdTtoJ5XSXsm6FN4k2eEWJnBdCXVwp8sawt2UW3GvB1M13ZfQK8g4DFgKBVocrwgWnRpd1APE4W5?cluster=devnet) | The loader installed v2 under the same approval. The transaction used 38,952 compute units for a 19,704-byte executable. |
+
+The installed v2 SHA-256 is `8128b75e7a11d24142cfb798163ce77cf591c646a19453aca6534e94da9ef391`. The [signed release and verification details](devnet-upgrade.json) include the source revision, approval address and both transaction slots. The demo uses a fixture reviewer key, and the guard’s own upgrade authority remains with the test payer.
+
+<a name="devnet-demo"></a>
+
+## Repeat the Devnet demo
+
+Build the fixture binaries using the Linux commands above. Use a funded Devnet test payer, a new program keypair for the disposable target, and a separate clean Git checkout for the source attestation. Set `PAYER`, `TARGET_KEYPAIR` and `CLEAN_CHECKOUT` to their absolute paths.
+
+```sh
+solana --url devnet --keypair "$PAYER" --commitment finalized program deploy \
+  target/deploy/demo-v1/upgrade_target.so --program-id "$TARGET_KEYPAIR"
+node cli/test/run-local-demo.mjs --devnet --payer "$PAYER" \
+  --guard AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj \
+  --target "$(solana-keygen pubkey "$TARGET_KEYPAIR")" --source "$CLEAN_CHECKOUT"
+```
+
+The runner delegates the disposable target's upgrade authority to the guard PDA. It confirms that the rejected transaction leaves v1 installed, then checks that the approved transaction installs v2. Reserve this workflow for disposable programs. The rejected buffer stays under the guard PDA, and the prototype has no instruction to return the delegated authority.
+
+To build the demo guard for its Devnet address, enable the `devnet-demo` feature. The default build retains the Localnet address.
+
+```sh
+cargo build-sbf --tools-version v1.52 --manifest-path programs/sol-provenance/Cargo.toml \
+  --features devnet-demo --sbf-out-dir target/deploy/devnet -- --locked
+```
 
 ## Run the full prototype
 

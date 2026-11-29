@@ -4,13 +4,13 @@ Le prototype actuel signe les attestations de commits Git, les ancre par lot sur
 
 ## Vérifications locales avant Devnet
 
-Compilez le projet depuis un clone propre. Exécutez la CLI et la démonstration locale de mise à niveau avec le [paquet portable Windows x64](quickstart.md#windows-demo). Relevez la révision exacte, les versions des outils et les hachages des fichiers SBF. Vérifiez qu’un tampon différent laisse v1 en place et que la même approbation permet ensuite d’installer v2. L’exécution sur Devnet constitue la dernière vérification avant le dépôt de la demande.
+La démonstration locale a réussi sous Windows x64 et Linux x86_64. Le [guide de démarrage](quickstart.md) décrit les deux parcours et vérifie le rejet du mauvais binaire et l’installation du binaire approuvé.
 
 ## Démonstration sur Devnet
 
-Utilisez un petit programme de test Anchor dont les deux versions sont faciles à distinguer. Compilez les deux depuis un clone propre et approuvez le hachage de l'une d'elles. Faites passer la mise à niveau par le PDA du garde, auquel l'autorité de mise à niveau du programme de test a été confiée.
+Le [résultat vérifié sur Devnet](../english/quickstart.md#devnet-results) indique les adresses des programmes, les transactions de rejet et de mise à niveau, et le hachage du binaire installé.
 
-Publiez le Program ID, les commandes, l'enregistrement de version signé et les signatures des transactions. Le binaire approuvé doit s'installer. Le garde doit rejeter un autre binaire présenté au titre de la même approbation avant d'appeler le chargeur. Vérifiez la version installée et les octets de l'exécutable après chaque tentative. Relevez la taille du binaire et le nombre d'unités de calcul consommées par la transaction réussie.
+Le programme de test a conservé la v1 après le rejet, puis installé la v2 avec la même approbation.
 
 La démonstration couvre un seul parcours d'approbation. Les jalons financés couvrent la gouvernance en équipe, les protections en production et l'adoption par d'autres équipes.
 

@@ -11,6 +11,7 @@ crate-type = ["cdylib", "lib"]
 
 [features]
 default = []
+devnet-demo = []
 no-entrypoint = []
 no-idl = []
 no-log-ix-name = []
