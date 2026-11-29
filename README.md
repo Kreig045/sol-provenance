@@ -1,8 +1,21 @@
 # SolProvenance
 
-SolProvenance records software release attestations on Solana. The Anchor program records the repository, maintainer key, Merkle root, declared commit count and AI share, optional artifact hash, and the slot of each anchor.
+SolProvenance lets contributors sign Git commit attestations offline and anchor a batch of those attestations with one Solana release transaction. A verifier can check the commit, its signature, its inclusion in a Merkle tree, and the finalized release. An optional artifact digest binds the bytes of a build to the release.
 
 The protocol is designed for cryptographic attestation, accountability, and tamper-evidence. A verified off-chain signature binds a key to the signed bytes. A Merkle proof ties those bytes to a finalized release anchor and its slot. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
+
+## Quickstart
+
+Install and build the CLI with `npm --prefix cli ci` and `npm --prefix cli run build`. With Node.js 22 or later, use `node /absolute/path/to/cli/dist/index.js` as `pvs`. Start in a Git repository with at least one commit.
+
+```sh
+pvs init --repo-id example
+pvs keygen --role human --name maintainer
+pvs sign --commit "$(git rev-parse HEAD)" --author-type human
+pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
+```
+
+The [prototype demonstration](docs/english/quickstart.md#run-the-full-prototype) signs five commits, publishes one anchor, verifies the finalized transaction and artifact, and checks that tampering is rejected. See the [CLI reference](docs/english/cli-reference.md) and [protocol format](docs/english/architecture.md).
 
 ## Contract
 
@@ -25,6 +38,7 @@ Use Anchor 0.32.1, Agave 2.3.13 and Rust 1.94 in a Linux environment.
 ```sh
 cargo build-sbf --tools-version v1.52 -- --locked
 cargo test --locked
+npm --prefix cli test
 bash tests/git-pre-push.sh
 ```
 
@@ -39,6 +53,6 @@ install -m 755 hooks/git-pre-push .git/hooks/pre-push
 
 The hook checks the full commit history reachable from the refs being pushed for restricted path names and common private-key filenames. See the security model for its limits.
 
-## Security model translations
+## Documentation
 
-[English](docs/english/security-model.md) · [Українська](docs/ukrainian/security-model.md) · [Español](docs/spanish/security-model.md) · [中文](docs/chinese/security-model.md) · [العربية](docs/arabic/security-model.md) · [Deutsch](docs/german/security-model.md) · [Français](docs/french/security-model.md) · [日本語](docs/japanese/security-model.md) · [한국어](docs/korean/security-model.md) · [Português](docs/portuguese/security-model.md)
+[English](docs/english/quickstart.md) · [Українська](docs/ukrainian/quickstart.md) · [Español](docs/spanish/quickstart.md) · [中文](docs/chinese/quickstart.md) · [العربية](docs/arabic/quickstart.md) · [Deutsch](docs/german/quickstart.md) · [Français](docs/french/quickstart.md) · [日本語](docs/japanese/quickstart.md) · [한국어](docs/korean/quickstart.md) · [Português](docs/portuguese/quickstart.md)

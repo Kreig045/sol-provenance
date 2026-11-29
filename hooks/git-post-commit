@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+commit_attestation=(sign --commit "$(git --no-replace-objects rev-parse HEAD)"
+    --author-type "${PVS_AUTHOR_TYPE:-human}")
+if [[ -n ${PVS_SIGNING_KEY:-} ]]; then
+    commit_attestation+=(--key "$PVS_SIGNING_KEY")
+fi
+if [[ -n ${PVS_MODEL:-} ]]; then
+    commit_attestation+=(--model "$PVS_MODEL")
+fi
+
+if [[ -n ${PVS_CLI:-} ]]; then
+    exec node "$PVS_CLI" "${commit_attestation[@]}"
+fi
+exec pvs "${commit_attestation[@]}"

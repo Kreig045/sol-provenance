@@ -1,0 +1,14 @@
+# Início rápido
+
+Instale o Git e o Node.js 22 ou posterior. Na raiz do projeto, execute `npm --prefix cli ci` e `npm --prefix cli run build`. Use `node /caminho/absoluto/cli/dist/index.js` como `pvs`. Execute os passos em um repositório Git com pelo menos um commit.
+
+```sh
+pvs init --repo-id example
+pvs keygen --role human --name maintainer
+pvs sign --commit "$(git rev-parse HEAD)" --author-type human
+pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
+```
+
+A [demonstração completa](../english/quickstart.md#run-the-full-prototype) assina cinco commits, publica uma ancoragem e verifica a transação, o artefato e a detecção de alterações no registro.
+
+[Arquitetura](architecture.md) · [Referência da CLI](cli-reference.md) · [Modelo de segurança](security-model.md)

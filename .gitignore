@@ -21,3 +21,6 @@ id_ed25519
 *.seed
 /target/
 /.anchor/
+/.provenance/
+/cli/dist/
+/cli/node_modules/

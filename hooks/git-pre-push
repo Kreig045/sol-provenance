@@ -39,7 +39,7 @@ while IFS= read -r tree_id; do
     git --no-replace-objects ls-tree -r -t -z --name-only "$tree_id" > "$tree_paths"
     while IFS= read -r -d '' path; do
         case "/$path/" in
-            */.agent-docs/*|*/.plumbus/*|*/.secrets/*|*/secrets/*)
+            */.agent-docs/*|*/.plumbus/*|*/.provenance/*|*/.secrets/*|*/secrets/*)
                 printf 'Push blocked: restricted path %q in tree %s.\n' "$path" "$tree_id" >&2
                 exit 1
                 ;;

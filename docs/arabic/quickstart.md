@@ -1,0 +1,14 @@
+# البدء السريع
+
+ثبّت Git وNode.js بالإصدار 22 أو أحدث. نفّذ `npm --prefix cli ci` و`npm --prefix cli run build` من جذر المشروع. استخدم `node /absolute/path/cli/dist/index.js` كأمر `pvs`. نفّذ الخطوات التالية في مستودع Git يحتوي على التزام واحد على الأقل.
+
+```sh
+pvs init --repo-id example
+pvs keygen --role human --name maintainer
+pvs sign --commit "$(git rev-parse HEAD)" --author-type human
+pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
+```
+
+[العرض الكامل](../english/quickstart.md#run-the-full-prototype) يوقّع خمسة التزامات وينشر تثبيتاً واحداً ويفحص المعاملة والناتج وتغيير السجل.
+
+[البنية](architecture.md) · [مرجع سطر الأوامر](cli-reference.md) · [نموذج الأمان](security-model.md)

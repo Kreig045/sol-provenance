@@ -1,0 +1,29 @@
+{
+  "name": "sol-provenance",
+  "version": "0.1.0",
+  "description": "Sign and verify Solana release attestations",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": { "pvs": "./dist/index.js" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc && tsc --noEmit --strict --skipLibCheck --module NodeNext --target ES2023 --typeRoots node_modules/@types ../hooks/plumbus-commit-hook.ts",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@solana/web3.js": "1.98.4",
+    "bs58": "6.0.0",
+    "tweetnacl": "1.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@solana/web3.js": {
+      "jayson": "5.1.0"
+    }
+  }
+}
