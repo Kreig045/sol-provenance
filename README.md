@@ -1,10 +1,23 @@
 # SolProvenance
 
-SolProvenance lets contributors sign Git commit attestations offline and anchor a batch of those attestations with one Solana release transaction. A verifier can check the commit, its signature, its inclusion in a Merkle tree, and the finalized release. An optional artifact digest binds the bytes of a build to the release.
+SolProvenance is an open-source project for software supply-chain security on Solana. The goal is to link a reviewed source revision to an approved build and enforce that approval when a program is upgraded.
 
-The protocol is designed for cryptographic attestation, accountability, and tamper-evidence. A verified off-chain signature binds a key to the signed bytes. A Merkle proof ties those bytes to a finalized release anchor and its slot. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
+In the [Solana Foundation's Squads release procedure](https://github.com/solana-foundation/subscriptions/blob/main/docs/004-program-upgrade-mechanism.md), reviewers compare the build and buffer hashes before voting. SolProvenance plans to make that comparison mandatory at execution for programs that delegate upgrade authority to its guard.
 
-The next release will test an upgrade guard for Solana programs. In the [Solana Foundation's Squads release procedure](https://github.com/solana-foundation/subscriptions/blob/main/docs/004-program-upgrade-mechanism.md), reviewers compare the build and buffer hashes before approving an upgrade. For programs that delegate upgrade authority to the guard, SolProvenance will enforce that comparison when the upgrade executes. The [roadmap](docs/english/roadmap.md) describes the Devnet demo and subsequent work.
+## Current prototype
+
+Contributors can sign Git commit attestations offline and anchor a batch in one Solana transaction. A verifier can check the signatures, Merkle inclusion proofs and finalized release slot. If the release includes a build hash, the verifier can compare it with the supplied binary.
+
+The prototype provides cryptographic attestation, accountability and tamper-evidence. A signature identifies the signing key and binds it to the signed bytes. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
+
+## Planned upgrade workflow
+
+1. **Build.** Use a pinned source revision and link the executable hash to the release.
+2. **Review.** Before voting in Squads, check the actual loader buffer against the expected hash and surface changes to the Anchor IDL and dependency lockfile.
+3. **Enforce.** The guard holds the program's upgrade authority and calls the Solana loader only if the buffer matches the approved release for that program.
+4. **Verify.** After the upgrade, compare the installed executable with the approval and verify any attached audit attestations.
+
+The [roadmap](docs/english/roadmap.md) starts with a Devnet demo in which the approved binary installs and a different binary is rejected. The [upgrade guard specification](docs/english/upgrade-guard.md) describes the authority model, byte checks and recovery.
 
 ## Quickstart
 
@@ -19,7 +32,7 @@ pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 
 The [prototype demonstration](docs/english/quickstart.md#run-the-full-prototype) signs five commits, publishes one anchor, verifies the finalized transaction and artifact, and checks that tampering is rejected. See the [CLI reference](docs/english/cli-reference.md) and [protocol format](docs/english/architecture.md).
 
-## Contract
+## Current contract
 
 | Account | PDA seeds in order | Allocated bytes |
 | --- | --- | --- |
