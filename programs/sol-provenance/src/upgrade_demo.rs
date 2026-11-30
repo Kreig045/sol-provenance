@@ -1,4 +1,4 @@
-use crate::{Release, Repository};
+use crate::{ProvenanceError, Release, Repository, RELEASE_SEED, REPOSITORY_SEED};
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::{
     bpf_loader_upgradeable::{self as loader, UpgradeableLoaderState},
@@ -13,9 +13,17 @@ const APPROVAL_SEED: &[u8] = b"demo-approval";
 pub struct ApproveDemoUpgrade<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(has_one = authority)]
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+        has_one = authority @ ProvenanceError::NotAuthority,
+    )]
     pub repository: Account<'info, Repository>,
-    #[account(has_one = repository)]
+    #[account(
+        seeds = [RELEASE_SEED, repository.key().as_ref(), release.release_index.to_le_bytes().as_ref()],
+        bump,
+        has_one = repository,
+    )]
     pub release: Account<'info, Release>,
     /// CHECK: The executable and ProgramData accounts belong to loader-v3.
     #[account(executable, owner = loader::ID)]
@@ -39,12 +47,18 @@ pub struct ApproveDemoUpgrade<'info> {
 
 impl ApproveDemoUpgrade<'_> {
     pub fn approve(&mut self, executable_len: u32) -> Result<()> {
+        let executable_hash = approved_hash(&self.release)?;
+        let deployment_slot = deployment_slot(
+            &self.target_program,
+            &self.program_data,
+            self.upgrade_authority.key(),
+        )?;
         require!(
-            executable_len > 0,
+            executable_len > 0
+                && UpgradeableLoaderState::size_of_programdata(executable_len as usize)
+                    <= self.program_data.data_len(),
             DemoUpgradeError::InvalidExecutableLength
         );
-        let executable_hash = approved_hash(&self.release)?;
-        let deployment_slot = deployment_slot(&self.program_data, self.upgrade_authority.key())?;
         self.approval.set_inner(DemoUpgradeApproval {
             executable_hash,
             executable_len,
@@ -57,8 +71,16 @@ impl ApproveDemoUpgrade<'_> {
 
 #[derive(Accounts)]
 pub struct ExecuteDemoUpgrade<'info> {
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+    )]
     pub repository: Account<'info, Repository>,
-    #[account(has_one = repository)]
+    #[account(
+        seeds = [RELEASE_SEED, repository.key().as_ref(), release.release_index.to_le_bytes().as_ref()],
+        bump,
+        has_one = repository,
+    )]
     pub release: Account<'info, Release>,
     /// CHECK: The target is executable loader-v3 code.
     #[account(mut, executable, owner = loader::ID)]
@@ -67,7 +89,7 @@ pub struct ExecuteDemoUpgrade<'info> {
     #[account(mut, address = loader::get_program_data_address(&target_program.key()), owner = loader::ID)]
     pub program_data: UncheckedAccount<'info>,
     /// CHECK: Loader ownership and buffer state are checked before hashing.
-    #[account(mut, owner = loader::ID)]
+    #[account(mut, owner = loader::ID @ DemoUpgradeError::InvalidBuffer)]
     pub buffer: UncheckedAccount<'info>,
     /// CHECK: The PDA signs only the checked loader instruction.
     #[account(seeds = [AUTHORITY_SEED, repository.key().as_ref(), target_program.key().as_ref()], bump)]
@@ -88,7 +110,7 @@ impl ExecuteDemoUpgrade<'_> {
     pub fn execute(&mut self, authority_bump: u8) -> Result<()> {
         require!(!self.approval.used, DemoUpgradeError::ApprovalUsed);
         let authority = self.upgrade_authority.key();
-        let current_slot = deployment_slot(&self.program_data, authority)?;
+        let current_slot = deployment_slot(&self.target_program, &self.program_data, authority)?;
         require_eq!(
             current_slot,
             self.approval.deployment_slot,
@@ -167,7 +189,19 @@ fn loader_state(data: &[u8]) -> Result<UpgradeableLoaderState> {
     bincode::deserialize(data).map_err(|_| error!(DemoUpgradeError::InvalidLoaderState))
 }
 
-fn deployment_slot(program_data: &UncheckedAccount<'_>, authority: Pubkey) -> Result<u64> {
+fn deployment_slot(
+    target_program: &UncheckedAccount<'_>,
+    program_data: &UncheckedAccount<'_>,
+    authority: Pubkey,
+) -> Result<u64> {
+    require!(
+        matches!(
+            loader_state(&target_program.try_borrow_data()?)?,
+            UpgradeableLoaderState::Program { programdata_address }
+                if programdata_address == program_data.key()
+        ),
+        DemoUpgradeError::MismatchedProgramData
+    );
     match loader_state(&program_data.try_borrow_data()?)? {
         UpgradeableLoaderState::ProgramData {
             slot,
@@ -190,7 +224,7 @@ pub struct DemoUpgradeApproval {
 pub enum DemoUpgradeError {
     #[msg("The release must have an executable hash")]
     MissingArtifact,
-    #[msg("The demo approval does not match the executable length")]
+    #[msg("The executable length must match the approval and fit in the target ProgramData")]
     InvalidExecutableLength,
     #[msg("Loader-v3 account data is invalid")]
     InvalidLoaderState,
@@ -204,4 +238,6 @@ pub enum DemoUpgradeError {
     StaleApproval,
     #[msg("The upgrade approval has already been used")]
     ApprovalUsed,
+    #[msg("The target program does not point to the supplied ProgramData account")]
+    MismatchedProgramData,
 }

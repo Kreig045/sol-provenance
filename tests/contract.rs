@@ -1,9 +1,14 @@
 use anchor_lang::error::ErrorCode;
 use anchor_lang::prelude::{Clock, Pubkey, Rent};
+use anchor_lang::solana_program::{
+    bpf_loader_upgradeable::{self as loader, UpgradeableLoaderState},
+    sysvar,
+};
 use anchor_lang::{system_program, AccountDeserialize, InstructionData, ToAccountMetas};
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
-    accounts, instruction, ProvenanceError, Release, ReleaseAttestation, Repository, Revocation, ID,
+    accounts, instruction, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError, Release,
+    ReleaseAttestation, Repository, Revocation, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -20,6 +25,13 @@ const REPOSITORY_BYTES: usize = 730;
 const RELEASE_BYTES: usize = 167;
 const REVOCATION_BYTES: usize = 80;
 
+struct UpgradeTarget {
+    program: Pubkey,
+    program_data: Pubkey,
+    authority: Pubkey,
+    executable_len: u32,
+}
+
 fn load_program() -> LiteSVM {
     let mut svm = LiteSVM::new();
     let binary =
@@ -30,6 +42,43 @@ fn load_program() -> LiteSVM {
     );
     svm.add_program_from_file(ID, binary).unwrap();
     svm
+}
+
+fn load_upgrade_target(svm: &mut LiteSVM, repository: Pubkey) -> UpgradeTarget {
+    let program = Pubkey::new_unique();
+    let program_data = loader::get_program_data_address(&program);
+    let (authority, _) = Pubkey::find_program_address(
+        &[b"demo-upgrade", repository.as_ref(), program.as_ref()],
+        &ID,
+    );
+
+    let mut program_account = svm.get_account(&ID).unwrap();
+    let mut program_data_account = program_account.clone();
+    program_data_account.owner = loader::ID;
+    program_data_account.executable = false;
+    program_data_account.data = bincode::serialize(&UpgradeableLoaderState::ProgramData {
+        slot: 0,
+        upgrade_authority_address: Some(authority),
+    })
+    .unwrap();
+    program_data_account
+        .data
+        .extend_from_slice(&program_account.data);
+    let executable_len = program_account.data.len().try_into().unwrap();
+    svm.set_account(program_data, program_data_account).unwrap();
+
+    program_account.owner = loader::ID;
+    program_account.data = bincode::serialize(&UpgradeableLoaderState::Program {
+        programdata_address: program_data,
+    })
+    .unwrap();
+    svm.set_account(program, program_account).unwrap();
+    UpgradeTarget {
+        program,
+        program_data,
+        authority,
+        executable_len,
+    }
 }
 
 fn fund_signer(svm: &mut LiteSVM) -> Keypair {
@@ -494,4 +543,132 @@ fn revocation_is_authority_only_repository_scoped_and_preserves_prior_anchors() 
         read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).release_count,
         1
     );
+}
+
+#[test]
+fn demo_upgrade_checks_approval_accounts_and_buffer_before_execution() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let outsider = fund_signer(&mut svm);
+    let (repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("upgrade-demo", vec![authority.pubkey()], 1),
+    );
+    initialized.unwrap();
+    let release_accounts = build_release_accounts(repository, authority.pubkey(), 0);
+    let release = release_accounts.release;
+    send(
+        &mut svm,
+        &authority,
+        release_accounts,
+        instruction::AnchorRelease {
+            release_index: 0,
+            attestation: build_attestation(),
+        },
+    )
+    .unwrap();
+    let target = load_upgrade_target(&mut svm, repository);
+    let approve_accounts = |authority, repository, release: Pubkey| accounts::ApproveDemoUpgrade {
+        authority,
+        repository,
+        release,
+        target_program: target.program,
+        program_data: target.program_data,
+        upgrade_authority: target.authority,
+        approval: Pubkey::find_program_address(
+            &[b"demo-approval", release.as_ref(), target.program.as_ref()],
+            &ID,
+        )
+        .0,
+        system_program: system_program::ID,
+    };
+    let approve = || instruction::ApproveDemoUpgrade {
+        executable_len: target.executable_len,
+    };
+    assert_program_error(
+        send(
+            &mut svm,
+            &outsider,
+            approve_accounts(outsider.pubkey(), repository, release),
+            approve(),
+        ),
+        ProvenanceError::NotAuthority,
+    );
+
+    let noncanonical_repository = Pubkey::new_unique();
+    let noncanonical_release = Pubkey::new_unique();
+    svm.set_account(
+        noncanonical_repository,
+        svm.get_account(&repository).unwrap(),
+    )
+    .unwrap();
+    svm.set_account(noncanonical_release, svm.get_account(&release).unwrap())
+        .unwrap();
+    for (supplied_repository, supplied_release) in [
+        (noncanonical_repository, release),
+        (repository, noncanonical_release),
+    ] {
+        assert_program_error(
+            send(
+                &mut svm,
+                &authority,
+                approve_accounts(authority.pubkey(), supplied_repository, supplied_release),
+                approve(),
+            ),
+            ErrorCode::ConstraintSeeds as u32,
+        );
+    }
+    let valid_accounts = approve_accounts(authority.pubkey(), repository, release);
+    let approval = valid_accounts.approval;
+    for executable_len in [0, target.executable_len + 1] {
+        assert_program_error(
+            send(
+                &mut svm,
+                &authority,
+                approve_accounts(authority.pubkey(), repository, release),
+                instruction::ApproveDemoUpgrade { executable_len },
+            ),
+            DemoUpgradeError::InvalidExecutableLength,
+        );
+        assert!(svm.get_account(&approval).is_none());
+    }
+    send(&mut svm, &authority, valid_accounts, approve()).unwrap();
+
+    let foreign_buffer = Pubkey::new_unique();
+    let mut loader_buffer = svm.get_account(&outsider.pubkey()).unwrap();
+    loader_buffer.owner = loader::ID;
+    loader_buffer.data = bincode::serialize(&UpgradeableLoaderState::Buffer {
+        authority_address: Some(outsider.pubkey()),
+    })
+    .unwrap();
+    svm.set_account(foreign_buffer, loader_buffer).unwrap();
+
+    for buffer in [outsider.pubkey(), foreign_buffer] {
+        assert_program_error(
+            send(
+                &mut svm,
+                &outsider,
+                accounts::ExecuteDemoUpgrade {
+                    repository,
+                    release,
+                    target_program: target.program,
+                    program_data: target.program_data,
+                    buffer,
+                    upgrade_authority: target.authority,
+                    spill: authority.pubkey(),
+                    approval,
+                    rent: sysvar::rent::ID,
+                    clock: sysvar::clock::ID,
+                    loader_program: loader::ID,
+                },
+                instruction::ExecuteDemoUpgrade {},
+            ),
+            DemoUpgradeError::InvalidBuffer,
+        );
+    }
+    let approval_account = svm.get_account(&approval).unwrap();
+    let approval_record =
+        DemoUpgradeApproval::try_deserialize(&mut approval_account.data.as_slice()).unwrap();
+    assert!(!approval_record.used);
 }

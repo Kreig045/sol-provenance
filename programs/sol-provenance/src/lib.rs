@@ -13,6 +13,8 @@ declare_id!("AYT1mqEuzX9Rf3Rm2SaLFTYuXzT1bEXqw8NhrDPXkmbj");
 const MAX_REPO_ID_BYTES: usize = 128;
 const MAX_MAINTAINERS: usize = 16;
 const MAX_AI_BPS: u16 = 10_000;
+const REPOSITORY_SEED: &[u8] = b"repo";
+const RELEASE_SEED: &[u8] = b"release";
 
 #[program]
 pub mod sol_provenance {
@@ -127,7 +129,7 @@ pub struct InitRepo<'info> {
         init,
         payer = authority,
         space = Repository::DISCRIMINATOR.len() + Repository::INIT_SPACE,
-        seeds = [b"repo", authority.key().as_ref(), repo_id_hash.as_ref()],
+        seeds = [REPOSITORY_SEED, authority.key().as_ref(), repo_id_hash.as_ref()],
         bump,
     )]
     pub repository: Account<'info, Repository>,
@@ -141,7 +143,7 @@ pub struct AnchorRelease<'info> {
     pub signer: Signer<'info>,
     #[account(
         mut,
-        seeds = [b"repo", repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
         bump = repository.bump,
         constraint = repository.maintainers.contains(&signer.key()) @ ProvenanceError::NotMaintainer,
         constraint = repository.release_count == release_index @ ProvenanceError::InvalidReleaseIndex,
@@ -159,7 +161,7 @@ pub struct AnchorRelease<'info> {
         init,
         payer = signer,
         space = Release::DISCRIMINATOR.len() + Release::INIT_SPACE,
-        seeds = [b"release", repository.key().as_ref(), release_index.to_le_bytes().as_ref()],
+        seeds = [RELEASE_SEED, repository.key().as_ref(), release_index.to_le_bytes().as_ref()],
         bump,
     )]
     pub release: Account<'info, Release>,
@@ -172,7 +174,7 @@ pub struct RevokeKey<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
     #[account(
-        seeds = [b"repo", repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
         bump = repository.bump,
         has_one = authority @ ProvenanceError::NotAuthority,
     )]
