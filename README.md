@@ -2,7 +2,7 @@
 
 SolProvenance is an open-source project for software supply-chain security on Solana. The goal is to link a reviewed source revision to an approved build and enforce that approval when a program is upgraded.
 
-In the [Solana Foundation's Squads release procedure](https://github.com/solana-foundation/subscriptions/blob/main/docs/004-program-upgrade-mechanism.md), reviewers compare the build and buffer hashes before voting. SolProvenance plans to make that comparison mandatory at execution for programs that delegate upgrade authority to its guard.
+In the [Solana Foundation's Squads release procedure](https://github.com/solana-foundation/subscriptions/blob/main/docs/004-program-upgrade-mechanism.md), reviewers compare the build and buffer hashes before voting. The SolProvenance prototype enforces that comparison at execution for programs that delegate upgrade authority to the guard.
 
 ## Current prototype
 
@@ -10,7 +10,7 @@ Contributors can sign Git commit attestations offline and anchor a batch in one 
 
 The prototype provides cryptographic attestation, accountability and tamper-evidence. A signature identifies the signing key and binds it to the signed bytes. Attribution figures are claims by the signer. See the [security model](docs/english/security-model.md).
 
-The [verified Devnet demo](docs/english/quickstart.md#devnet-results) records one rejected upgrade and one successful upgrade under the same approval. The installed executable matches the approved SHA-256.
+The [Devnet demo](docs/english/quickstart.md#devnet-results) rejected a mismatched binary and installed the approved binary under the same approval. The installed executable matched the approved SHA-256. The [signed release and verification record](docs/english/devnet-upgrade.json) includes both transactions, their slots and the installed hash.
 
 ## Planned upgrade workflow
 
@@ -19,7 +19,7 @@ The [verified Devnet demo](docs/english/quickstart.md#devnet-results) records on
 3. **Enforce.** The guard holds the program's upgrade authority and calls the Solana loader only if the buffer matches the approved release for that program.
 4. **Verify.** After the upgrade, compare the installed executable with the approval and verify any attached audit attestations.
 
-The [upgrade example](docs/english/architecture.md#upgrade-example) follows a release from a Git commit to the installed program. The [roadmap](docs/english/roadmap.md) covers the local checks and the Devnet demonstration of an accepted and a rejected upgrade. The [upgrade guard specification](docs/english/upgrade-guard.md) describes the authority model, byte checks and recovery.
+The [upgrade example](docs/english/architecture.md#upgrade-example) follows a release from a Git commit to the installed program. The [roadmap](docs/english/roadmap.md) covers the four beta milestones, maintenance and adoption. The [upgrade guard specification](docs/english/upgrade-guard.md) describes the authority model, byte checks and recovery.
 
 ## Quickstart
 
@@ -52,7 +52,7 @@ The [prototype demonstration](docs/english/quickstart.md#run-the-full-prototype)
 
 `revoke_key` requires the repository authority. Revocation is permanent within that repository and blocks future anchors by the affected key. Prior releases remain readable.
 
-The local demo uses `approve_demo_upgrade` to bind a release to a target program and its deployment slot. `execute_demo_upgrade` checks the loader buffer against the approved SHA-256 and byte length before calling the loader. The approval is consumed only after a successful upgrade.
+The demo uses `approve_demo_upgrade` to bind a release to a target program and its deployment slot. `execute_demo_upgrade` checks the loader buffer against the approved SHA-256 and byte length before calling the loader. The approval is consumed only after a successful upgrade.
 
 ## Local verification
 
@@ -65,7 +65,7 @@ npm --prefix cli test
 bash tests/git-pre-push.sh
 ```
 
-LiteSVM executes the compiled contract locally. The Windows x64 demo additionally uses the Agave validator to test a rejected and an accepted upgrade. Its approval flow uses one repository authority. Squads governance and Devnet validation remain milestones in the roadmap.
+LiteSVM executes the compiled contract locally. The upgrade demo uses the Agave validator on Windows x64 and Linux x86_64 to test a rejected and an accepted upgrade with one repository authority. Squads v4 governance is planned for Beta 2.
 
 Install the publication guard in the standalone Git repository before pushing. Run these commands from Git Bash or another Bash shell.
 
@@ -78,4 +78,4 @@ The hook checks the full commit history reachable from the refs being pushed for
 
 ## Documentation
 
-[English](docs/english/quickstart.md) · [Українська](docs/ukrainian/quickstart.md) · [Español](docs/spanish/quickstart.md) · [中文](docs/chinese/quickstart.md) · [العربية](docs/arabic/quickstart.md) · [Deutsch](docs/german/quickstart.md) · [Français](docs/french/quickstart.md) · [日本語](docs/japanese/quickstart.md) · [한국어](docs/korean/quickstart.md) · [Português](docs/portuguese/quickstart.md)
+[English](docs/english/quickstart.md)

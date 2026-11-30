@@ -110,7 +110,7 @@ try {
     foreach ($name in @('package.json', 'package-lock.json', 'tsconfig.json')) {
         Copy-Item -LiteralPath (Join-Path $repository "cli/$name") -Destination $buildCli
     }
-    Copy-Item -LiteralPath (Join-Path $repository 'hooks/plumbus-commit-hook.ts') -Destination $buildHooks
+    Copy-Item -LiteralPath (Join-Path $repository 'hooks/commit-hook.ts') -Destination $buildHooks
     $env:Path = "$node;$priorPath"
     $npm = Join-Path $node 'npm.cmd'
     Invoke-NativeCommand $npm @('--prefix', $buildCli, 'ci', '--ignore-scripts', '--no-audit', '--no-fund')

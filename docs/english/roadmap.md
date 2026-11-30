@@ -1,6 +1,6 @@
 # Roadmap
 
-The current prototype signs Git commit attestations, anchors a batch on Solana, and verifies the finalized release and an optional build hash. The [local demo](quickstart.md#run-the-full-prototype) covers that path. The milestones below describe planned work.
+The current prototype signs Git commit attestations, anchors a batch on Solana, and verifies the finalized release and an optional build hash. The [local demo](quickstart.md#run-the-full-prototype) covers that path. The beta schedule is measured from the start of grant work.
 
 ## Local checks before Devnet
 
@@ -8,44 +8,34 @@ The local upgrade demo passed on Windows x64 and Linux x86_64. The [quickstart](
 
 ## Devnet demo
 
-The [verified Devnet run](quickstart.md#devnet-results) records both program addresses, the signed release, the rejected and successful transactions, and the installed executable hash.
+The [Devnet run](quickstart.md#devnet-results) used a single repository authority. The fixture retained v1 after the rejection and installed v2 under the same approval. The [verification record](devnet-upgrade.json) includes both program addresses, the signed release, transaction signatures and slots, the installed SHA-256 and compute usage.
 
-The fixture retained v1 after the rejection and installed v2 under the same approval. The results record the executable size and the successful transaction’s compute usage.
+## Beta 1 — Core CLI, policies and upgrade inspection (Weeks 1–2)
 
-This demo exercises a single approval flow. The funded milestones cover team governance, production safeguards and adoption.
+Complete release signing and verification in `pvs` using the single-approver guard as the reference upgrade pipeline. Add salted Merkle proofs for selective disclosure, a versioned policy engine and `pvs inspect-upgrade` for pre-vote review. The command compares the approved executable's SHA-256 and byte length with the loader buffer. It reports Anchor IDL and Borsh account-layout changes, dependency source changes in `Cargo.lock`, and version changes to `anchor-lang` and `solana-program`.
 
-## Milestone 1 — Release approvals and private proofs
+**Acceptance.** Fixtures cover accepted and rejected releases, matching and mismatched buffers, and altered records and salts. Cover changes to IDL instructions, Borsh field order, field types and enum variants. Report unresolved layouts as unavailable. Verify that the lockfile diff identifies a crates.io-to-Git source change and version changes to both tracked dependencies.
 
-Add threshold approvals by distinct, authorized maintainer keys. Bind each approval to the target program, deployment and executable digest. Keep existing release records readable. Add salted Merkle proofs so a reviewer can verify a selected attestation without receiving the rest of the ledger.
+## Beta 2 — On-chain upgrade gate and Squads v4 (Weeks 3–5)
 
-**Acceptance.** Tests cover a two-of-three quorum, duplicate and revoked keys, and replay against a different program or deployment. A recipient verifies a disclosed leaf using just that record, its salt, the proof and the anchored root. A modified record or salt fails verification.
+Add M-of-N `approve_release` and bind approval to the target program, current deployment, executable digest and length. Execute guarded upgrades through Squads v4 using its native `time_lock`. Add a recovery instruction that returns upgrade authority to the configured Squads vault. Link `solana-verify` build verification to the release and add `AuditAttestation` PDAs that bind the report digest and attesting key to the release and executable.
 
-**Deliverables.** Publish the versioned approval and proof formats, byte-level examples and a compatibility test for existing release records.
+**Acceptance.** Program and Devnet integration tests cover quorum, duplicate signatures, stale approvals, replay, mismatched buffers and authorized and unauthorized recovery. Verify the build evidence and audit report binding. Run end-to-end load tests with reproducibly built program binaries spanning 500 KB to 2 MB and publish each size, compute usage, outcome and the supported limits.
 
-## Milestone 2 — Upgrade guard and Squads review
+## Beta 3 — Developer workflow integrations (Weeks 6–7)
 
-Run the guarded upgrade through Squads v4. Add a CLI review that compares the proposed and current release, shows the approved and actual buffer digests, and reports Anchor IDL and dependency changes before voting. Document authority handover and recovery. Measure the guard on real builds and review its authority and replay rules.
+Build `sol-provenance-mcp` for release signing and verification. Provide a GitHub Action that posts a pull request verification table and blocks the configured deployment job when a policy or verification check fails. Publish a VS Code extension to Open VSX with a one-click human co-sign action for the selected release.
 
-**Acceptance.** A Squads-approved Devnet proposal installs the approved buffer. An otherwise approved proposal with the wrong bytes fails. Tests cover stale approvals, direct loader invocation without the guard's signature, and the documented recovery path. Publish the tested size range and compute measurements, plus an example review that flags an IDL change.
+**Acceptance.** An MCP client signs and verifies with a test key and rejects a changed record. The workflow fixture permits deployment with valid evidence and blocks it when evidence is missing or invalid. Test the extension with a valid release, a changed release and cancellation.
 
-**Deliverables.** Publish a Squads proposal example, pre-vote CLI output and a recovery runbook. Record executable sizes, compute usage and tested validator versions. Include the security review findings and their disposition.
+## Beta 4 — Public verifier, SDK and production release (Weeks 8–9)
 
-## Milestone 3 — Verified builds and external attestations
+Publish a static browser verifier on GitHub Pages and `@sol-provenance/sdk` on npm. Deploy the guard to Mainnet-beta and publish its program address, pinned source revision and `solana-verify` result. Publish deployment, verification and recovery documentation in ten languages.
 
-Publish one CI integration from a pinned source revision to a verified build and release record. Add a way for an auditor or analyzer to attach a signed report digest to a release. Keep the report source and the identity of the signing key visible to the verifier.
+**Acceptance.** The hosted verifier accepts a valid release and selective disclosure proof and rejects altered evidence. Install the SDK in a clean project and exercise the documented verification calls. Publish the Mainnet-beta build verification result and check release and navigation links in all ten documentation versions.
 
-**Acceptance.** A clean checkout reproduces the public example build. The verifier matches the build to the release, accepts a valid report from a configured signer, and rejects a report signed for another binary. The example can run independently of any hosted analyzer.
+## After Beta 4 — Maintenance and adoption
 
-**Deliverables.** Pin the example toolchain and publish its build manifest, sample signed report and verification commands. Record the expected rejection for a report tied to a different executable digest.
+Six months of maintenance begin after Beta 4 is accepted. Triage issues and pull requests, fix confirmed bugs, maintain compatibility with supported Solana CLI, Anchor and Squads v4 versions, and run regression tests. Provide patch releases or documentation updates as needed. Each month ends with a short report linking fixes, issue dispositions, regression results and any release notes.
 
-## Milestone 4 — Public verifier and pilot
-
-Add a browser verifier for release records and disclosed proofs. Publish a test-program deployment guide and use it with an independent Solana maintainer on Devnet. Capture integration problems and document supported toolchain and deployment limits.
-
-**Acceptance.** The verifier shows the approved digest, installed digest and any attestations it can validate. A second team can follow the guide from a clean checkout and run both upgrade outcomes. Publish the guide, results and any unresolved limitations.
-
-**Deliverables.** Publish the static verifier, clean-checkout guide and pilot report. Record where the team got blocked, how each blocking issue was resolved and the limits still in effect.
-
-## Follow-on work
-
-MCP and editor integrations can reuse the release review and signing interfaces once those interfaces are stable. Mainnet deployment depends on the security review, recovery exercise and pilot results.
+During the same six months, target four integrations of `pvs` or the GitHub Action by independent Solana teams or repositories. Verify one integration per team or repository through a public pull request, checked-in configuration or linked CI run. Run four documented external pilots, each covering ten distinct verified on-chain releases or upgrade inspections. Record the program ID, cluster, release or upgrade reference, finalized transaction evidence and digest result. Count each record once and compile the evidence at the end of the period.
