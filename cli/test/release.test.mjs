@@ -6,8 +6,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import nacl from 'tweetnacl';
 import { fingerprintArtifact } from '../dist/anchor.js';
-import { signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
-import { assertBundle, validateLedger } from '../dist/merkle.js';
+import { signPayload, signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
+import { assertBundle, buildSaltedBundle, saltRecords, validateLedger, verifyDisclosure } from '../dist/merkle.js';
 import { canonicalJson, disclosureSchema, receiptSchema, releaseManifestSchema } from '../dist/model.js';
 import { verifyReleaseArtifact, verifyReleaseReceipt } from '../dist/release.js';
 
@@ -96,4 +96,23 @@ test('rejects a receipt for a different release or source commit before querying
     /receipt does not match the signed release manifest/);
   await assert.rejects(verifyReleaseReceipt({ ...manifest, commit: '0'.repeat(40) }, receipt, options),
     /signed Git commit is not in the published release/);
+});
+
+test('rejects a changed disclosure record, salt, or Merkle path', () => {
+  const { attestation } = fixture;
+  const key = Keypair.generate();
+  const secondRecord = signPayload({
+    ...attestation.payload, commit: '1'.repeat(attestation.payload.commit.length), signer: key.publicKey.toBase58(),
+  }, key);
+  const bundle = buildSaltedBundle(attestation.payload.repoId, saltRecords([attestation, secondRecord]));
+  const original = { version: 2, ...bundle.entries[0] };
+  const { record, salt, proof } = original;
+  const changedRecord = { ...record, payload: { ...record.payload, humanLines: record.payload.humanLines + 1 } };
+  const changedSalt = (salt[0] === '0' ? '1' : '0') + salt.slice(1);
+  const changedProof = [{ ...proof[0], side: proof[0].side === 'left' ? 'right' : 'left' }];
+
+  verifyDisclosure(original, bundle.merkleRoot);
+  assert.throws(() => verifyDisclosure({ ...original, record: changedRecord }, bundle.merkleRoot), /Invalid Ed25519 signature/);
+  assert.throws(() => verifyDisclosure({ ...original, salt: changedSalt }, bundle.merkleRoot), /Merkle inclusion proof/);
+  assert.throws(() => verifyDisclosure({ ...original, proof: changedProof }, bundle.merkleRoot), /Merkle inclusion proof/);
 });
