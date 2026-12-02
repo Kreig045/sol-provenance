@@ -1,8 +1,8 @@
 import { type Connection, PublicKey, SystemProgram } from '@solana/web3.js';
 import { z } from 'zod';
-import { readRelease, releaseAddress } from './chain.js';
+import { connect, readRelease, releaseAddress } from './chain.js';
 import { verifyReleaseSignature } from './keys.js';
-import type { ProgramDeployment } from './loader.js';
+import { type ProgramDeployment, readProgramDeployment, readUpgradeBuffer } from './loader.js';
 import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, sha256, signedReleaseSchema, slotSchema } from './model.js';
 import { readJson } from './store.js';
 
@@ -54,7 +54,14 @@ const APPROVAL_DISCRIMINATOR = sha256('account:DemoUpgradeApproval').subarray(0,
 
 export async function readUpgradeApproval(
   connection: Connection, guard: PublicKey, release: PublicKey, program: PublicKey, deployment?: ProgramDeployment,
-) {
+): Promise<{
+  state: ApprovalState;
+  address: PublicKey;
+  releaseAccount?: NonNullable<Awaited<ReturnType<typeof readRelease>>>;
+  guardAuthority?: PublicKey;
+  deploymentSlot?: number;
+  executable?: ExecutableFingerprint;
+}> {
   const [address] = PublicKey.findProgramAddressSync([Buffer.from('demo-approval'), release.toBuffer(), program.toBuffer()], guard);
   const releaseAccount = await readRelease(connection, guard, release);
   if (!releaseAccount) return { state: 'unavailable' as const, address };
@@ -100,4 +107,42 @@ export function compareExecutable(expected?: ExecutableFingerprint, actual?: Exe
   const hashMatches = expected.artifactHash === actual.artifactHash;
   const lengthMatches = expected.artifactBytes === actual.artifactBytes;
   return { status: hashMatches && lengthMatches ? 'match' as const : 'mismatch' as const, hashMatches, lengthMatches };
+}
+
+export async function inspectUpgrade(options: InspectionOptions) {
+  const { network, program, buffer, manifest: manifestPath, signer, release, guard } = options;
+  const manifest = manifestPath && signer ? readUpgradeManifest(manifestPath, signer) : undefined;
+  const connection = await connect(network, options.rpcUrl);
+  const [deployment, candidate] = await Promise.all([
+    readProgramDeployment(connection, program), readUpgradeBuffer(connection, buffer),
+  ]);
+  const approval = release && guard ? await readUpgradeApproval(connection, guard, release, program, deployment) : undefined;
+  if (manifest && approval?.releaseAccount && (approval.releaseAccount.merkleRoot !== manifest.merkleRoot
+    || approval.releaseAccount.artifactHash !== manifest.artifactHash)) {
+    throw new Error('The signed manifest does not match the on-chain release');
+  }
+
+  const expected = expectedExecutable(manifest, approval?.executable);
+  const actual = candidate && fingerprintExecutable(candidate.executable);
+  return {
+    network, program: program.toBase58(), buffer: buffer.toBase58(),
+    current: {
+      programData: deployment?.programData.toBase58() ?? null,
+      deploymentSlot: deployment?.slot ?? null,
+      upgradeAuthority: deployment?.upgradeAuthority?.toBase58() ?? null,
+      commit: options.currentCommit ?? null,
+    },
+    proposed: { commit: manifest?.commit ?? null, release: release?.toBase58() ?? null },
+    approval: {
+      state: approval?.state ?? 'unavailable',
+      address: approval?.address.toBase58() ?? null,
+      deploymentSlot: approval?.deploymentSlot ?? null,
+      bufferAuthorityMatches: candidate && approval?.guardAuthority
+        ? candidate.authority?.equals(approval.guardAuthority) ?? false : null,
+    },
+    bufferAuthority: candidate?.authority?.toBase58() ?? null,
+    expected: expected ?? null,
+    actual: actual ?? null,
+    comparison: compareExecutable(expected, actual),
+  };
 }

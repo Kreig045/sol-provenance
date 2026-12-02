@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -195,4 +200,80 @@ test('compares executable hash and length independently', () => {
   assert.deepEqual(compareExecutable(expected, { ...expected, artifactBytes: 25 }),
     { status: 'mismatch', hashMatches: true, lengthMatches: false });
   assert.deepEqual(compareExecutable(expected), { status: 'unavailable', missing: 'buffer' });
+});
+
+const cli = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const run = promisify(execFile);
+
+async function inspectionFixture(context) {
+  const directory = mkdtempSync(join(tmpdir(), 'pvs-inspection-'));
+  const program = Keypair.generate().publicKey;
+  const buffer = Keypair.generate().publicKey;
+  const reviewer = Keypair.generate();
+  const code = Buffer.from([2, 3, 4, 0]);
+  const executable = fingerprintExecutable(code);
+  const guard = guardedRelease(program, executable);
+  const { accounts, programData } = deployedProgram(program, guard.authority);
+  accounts.set(guard.release.toBase58(), account(guard.guard, guard.releaseData));
+  accounts.set(buffer.toBase58(), bufferAccount(code, guard.authority));
+  const networkAccount = (address) => {
+    const value = accounts.get(address);
+    return value ? { ...value, owner: value.owner.toBase58(), data: [value.data.toString('base64'), 'base64'] } : null;
+  };
+  const requests = [];
+  const server = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const { id, method, params } = JSON.parse(body);
+    requests.push(method);
+    const value = method === 'getMultipleAccounts' ? params[0].map(networkAccount) : networkAccount(params[0]);
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ jsonrpc: '2.0', id, result: { context: { slot: 30 }, value } }));
+  });
+  context.after(async () => {
+    await new Promise((done) => server.close(done));
+    rmSync(directory, { recursive: true, force: true });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+
+  const manifest = {
+    version: 1, repoId: 'inspection', commit: 'a'.repeat(40), merkleRoot: guard.root,
+    signer: reviewer.publicKey.toBase58(), ...executable,
+  };
+  const path = join(directory, 'manifest.json');
+  writeFileSync(path, JSON.stringify(signReleaseManifest(manifest, reviewer)));
+  const args = ['--network', 'localnet', '--rpc-url', 'http://127.0.0.1:' + server.address().port,
+    '--program', program.toBase58(), '--buffer', buffer.toBase58()];
+  const signature = ['--manifest', path, '--signer', reviewer.publicKey.toBase58()];
+  const approval = ['--release', guard.release.toBase58(), '--guard', guard.guard.toBase58()];
+  const invoke = async (...options) => {
+    try {
+      const { stdout, stderr } = await run(process.execPath, [cli, 'inspect-upgrade', ...args, ...options], { cwd: directory });
+      return { code: 0, stdout, stderr };
+    } catch (failure) {
+      if (typeof failure.code !== 'number') throw failure;
+      return { code: failure.code, stdout: failure.stdout, stderr: failure.stderr };
+    }
+  };
+  return { accounts, buffer, code, executable, guard, program, programData, invoke, signature, approval, requests,
+    directory, manifest, reviewer, manifestPath: path };
+}
+
+test('reports the reviewed buffer and the release awaiting approval as JSON', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const result = await fixture.invoke(...fixture.signature, ...fixture.approval, '--current-commit', 'b'.repeat(40));
+  assert.equal(result.code, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.network, 'localnet');
+  assert.equal(report.program, fixture.program.toBase58());
+  assert.equal(report.buffer, fixture.buffer.toBase58());
+  assert.equal(report.current.programData, fixture.programData.toBase58());
+  assert.equal(report.current.commit, 'b'.repeat(40));
+  assert.deepEqual(report.proposed, { commit: 'a'.repeat(40), release: fixture.guard.release.toBase58() });
+  assert.equal(report.approval.state, 'not-approved');
+  assert.equal(report.approval.bufferAuthorityMatches, true);
+  assert.deepEqual(report.expected, fixture.executable);
+  assert.deepEqual(report.actual, fixture.executable);
+  assert.equal(report.comparison.status, 'match');
 });
