@@ -1,6 +1,8 @@
 import { PublicKey } from '@solana/web3.js';
 import { z } from 'zod';
-import { addressSchema, commitSchema, networkSchema } from './model.js';
+import { verifyReleaseSignature } from './keys.js';
+import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, signedReleaseSchema } from './model.js';
+import { readJson } from './store.js';
 
 const publicKeySchema = addressSchema.transform((value, context) => {
   try {
@@ -26,3 +28,20 @@ export const inspectionOptionsSchema = z.strictObject({
   .refine(({ manifest, release }) => Boolean(manifest || release), 'Pass a signed manifest or an on-chain release');
 
 export type InspectionOptions = z.infer<typeof inspectionOptionsSchema>;
+
+export type ExecutableFingerprint = Pick<ReleaseManifest, 'artifactHash' | 'artifactBytes'>;
+
+export function readUpgradeManifest(path: string, signer: PublicKey): ReleaseManifest {
+  const signed = readJson(path, signedReleaseSchema);
+  if (!signed) throw new Error('Release manifest file is missing');
+  return verifyReleaseSignature(signed, signer.toBase58());
+}
+
+export function expectedExecutable(manifest?: ReleaseManifest, approved?: ExecutableFingerprint): ExecutableFingerprint | undefined {
+  if (!manifest) return approved;
+  const { artifactHash, artifactBytes } = manifest;
+  if (approved && (approved.artifactHash !== artifactHash || approved.artifactBytes !== artifactBytes)) {
+    throw new Error('The signed manifest and on-chain approval disagree about the executable');
+  }
+  return { artifactHash, artifactBytes };
+}
