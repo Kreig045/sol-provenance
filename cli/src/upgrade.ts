@@ -1,6 +1,7 @@
 import { type Connection, PublicKey, SystemProgram } from '@solana/web3.js';
 import { z } from 'zod';
 import { connect, readRelease, releaseAddress } from './chain.js';
+import { readIdlInput } from './idl.js';
 import { verifyReleaseSignature } from './keys.js';
 import { type ProgramDeployment, readProgramDeployment, readUpgradeBuffer } from './loader.js';
 import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, sha256, signedReleaseSchema, slotSchema } from './model.js';
@@ -25,6 +26,8 @@ export const inspectionOptionsSchema = z.strictObject({
   release: publicKeySchema.optional(),
   guard: publicKeySchema.optional(),
   currentCommit: commitSchema.optional(),
+  currentIdl: z.string().min(1).optional(),
+  proposedIdl: z.string().min(1).optional(),
 }).refine(({ manifest, signer }) => Boolean(manifest) === Boolean(signer), 'Pass --manifest with --signer')
   .refine(({ release, guard }) => Boolean(release) === Boolean(guard), 'Pass --release with --guard')
   .refine(({ manifest, release }) => Boolean(manifest || release), 'Pass a signed manifest or an on-chain release');
@@ -144,5 +147,9 @@ export async function inspectUpgrade(options: InspectionOptions) {
     expected: expected ?? null,
     actual: actual ?? null,
     comparison: compareExecutable(expected, actual),
+    idl: {
+      currentSupplied: readIdlInput(options.currentIdl) !== undefined,
+      proposedSupplied: readIdlInput(options.proposedIdl) !== undefined,
+    },
   };
 }

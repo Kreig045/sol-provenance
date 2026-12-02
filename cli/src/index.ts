@@ -15,7 +15,7 @@ pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--p
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
 pvs sign-release --commit <hash> --artifact <path> [--key <name>]
 pvs verify-release --manifest <path> --signer <pubkey> --artifact <path> [--receipt <path> --network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]]
-pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--rpc-url <url>]`;
+pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-idl <path>] [--proposed-idl <path>] [--rpc-url <url>]`;
 const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
@@ -26,7 +26,7 @@ const commands: Record<string, string[]> = {
   'verify-disclosure': ['proof', 'root'],
   'sign-release': ['commit', 'artifact', 'key'],
   'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
-  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'rpc-url'],
+  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'current-idl', 'proposed-idl', 'rpc-url'],
 };
 
 function asCount(value?: string): number | undefined {
@@ -50,6 +50,7 @@ async function run(command: string, args: string[]) {
       network: requireValue('network'), program: requireValue('program'), buffer: requireValue('buffer'),
       manifest: read('manifest'), signer: read('signer'), release: read('release'), guard: read('guard'),
       currentCommit: read('current-commit'), rpcUrl: read('rpc-url'),
+      currentIdl: read('current-idl'), proposedIdl: read('proposed-idl'),
     }));
     if (report.comparison.status !== 'match') process.exitCode = 1;
     return report;
