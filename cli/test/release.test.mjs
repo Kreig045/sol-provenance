@@ -9,6 +9,7 @@ import { fingerprintArtifact } from '../dist/anchor.js';
 import { signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
 import { assertBundle, validateLedger } from '../dist/merkle.js';
 import { canonicalJson, receiptSchema, releaseManifestSchema } from '../dist/model.js';
+import { verifyReleaseArtifact } from '../dist/release.js';
 
 const fixturePath = new URL('../../docs/english/devnet-upgrade.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
@@ -70,4 +71,13 @@ test('requires a valid release signature from the trusted public key', () => {
   assert.throws(() => verifyReleaseSignature(signed, manifest.signer), /signer is not trusted/);
   const modified = { ...signed, manifest: { ...payload, artifactBytes: payload.artifactBytes + 1 } };
   assert.throws(() => verifyReleaseSignature(modified, signer), /Invalid Ed25519 release signature/);
+});
+
+test('rejects an artifact with a different size or hash', async () => {
+  const path = fileURLToPath(fixturePath);
+  const bytes = readFileSync(path);
+  const payload = { ...manifest, artifactBytes: bytes.length, artifactHash: createHash('sha256').update(bytes).digest('hex') };
+  await verifyReleaseArtifact(payload, path);
+  await assert.rejects(verifyReleaseArtifact({ ...payload, artifactBytes: bytes.length + 1 }, path), /artifact length/);
+  await assert.rejects(verifyReleaseArtifact({ ...payload, artifactHash: '0'.repeat(64) }, path), /artifact hash/);
 });
