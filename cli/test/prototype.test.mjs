@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -109,7 +109,11 @@ function publishAndCapturePending(repo, args) {
 test('signs five commits offline, builds deterministic proofs, and rejects one altered byte', (context) => {
   const fixture = project(context);
   const { commits, bundle } = prepareBundle(fixture);
+  const pendingPath = join(fixture.repo, '.provenance', PENDING_BUNDLE_FILE);
+  const savedTime = new Date('2000-01-01T00:00:00Z');
+  utimesSync(pendingPath, savedTime, savedTime);
   assert.equal(fixture.pvs('bundle').merkleRoot, bundle.merkleRoot);
+  assert.equal(statSync(pendingPath).mtimeMs, savedTime.getTime());
   for (const commit of commits) {
     const report = fixture.pvs('verify', '--commit', commit);
     assert.equal(report.signatureVerified, true);

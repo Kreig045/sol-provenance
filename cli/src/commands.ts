@@ -95,8 +95,13 @@ export async function bundle(repoRoot: string) {
     const { anchoredCommits } = readValidatedReleases(store, repoId, ledger);
     const records = [...ledger.values()].filter((record) => !anchoredCommits.has(record.payload.commit));
     if (!records.length) throw new Error('No new signed commits to bundle');
-    const batch = buildBundle(repoId, records);
-    savePendingBundle(store, batch);
+    const pending = readPendingBundle(store);
+    const reuse = pending?.entries.length === records.length && pending.entries.every(({ record }) =>
+      !anchoredCommits.has(record.payload.commit)
+      && canonicalJson(ledger.get(record.payload.commit) ?? null) === canonicalJson(record));
+    const batch = reuse ? pending : buildBundle(repoId, records);
+    if (reuse) assertBundle(batch, repoId, ledger);
+    else savePendingBundle(store, batch);
     return { repoId, merkleRoot: batch.merkleRoot, commitCount: batch.commitCount, aiBps: batch.aiBps };
   });
 }
