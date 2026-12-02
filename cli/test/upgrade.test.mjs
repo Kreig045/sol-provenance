@@ -315,3 +315,56 @@ test('inspect-upgrade rejects an invalid address before contacting RPC', async (
   assert.match(result.stderr, /32-byte Solana public key/);
   assert.deepEqual(fixture.requests, []);
 });
+
+test('inspect-upgrade compares a reviewed pair of signed Anchor IDLs', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const { program, directory, reviewer, manifest, manifestPath, signature, invoke } = fixture;
+  const instruction = (name, args = [], accounts = []) => ({ name, discriminator: [1, 2, 3, 4], args, accounts });
+  const idl = (instructions) => Buffer.from(JSON.stringify({
+    address: program.toBase58(), metadata: { spec: '0.1.0' }, instructions,
+  }));
+  const before = idl([
+    instruction('retire'),
+    instruction('configure', [{ name: 'limit', type: 'u64' }], [{ name: 'vault', writable: true }]),
+  ]);
+  const after = idl([
+    instruction('activate'),
+    instruction('configure', [{ name: 'limit', type: 'u128' }], [{ name: 'vault', signer: true }]),
+  ]);
+  const currentIdl = join(directory, 'current-idl.json');
+  const proposedIdl = join(directory, 'proposed-idl.json');
+  const currentManifest = join(directory, 'current-manifest.json');
+  writeFileSync(currentIdl, before);
+  writeFileSync(proposedIdl, after);
+  writeFileSync(currentManifest, JSON.stringify(signReleaseManifest({
+    ...manifest, commit: 'b'.repeat(40), idlHash: sha256(before).toString('hex'),
+  }, reviewer)));
+  writeFileSync(manifestPath, JSON.stringify(signReleaseManifest({
+    ...manifest, idlHash: sha256(after).toString('hex'),
+  }, reviewer)));
+
+  const args = [...signature, '--current-idl', currentIdl, '--proposed-idl', proposedIdl,
+    '--current-manifest', currentManifest, '--current-signer', manifest.signer];
+  const valid = await invoke(...args);
+  assert.equal(valid.code, 0, valid.stderr);
+  const report = JSON.parse(valid.stdout);
+  assert.equal(report.current.commit, 'b'.repeat(40));
+  assert.deepEqual(report.idl.current, { status: 'available', hashVerified: true });
+  assert.deepEqual(report.idl.proposed, { status: 'available', hashVerified: true });
+  assert.deepEqual(report.idl.instructions, {
+    added: ['activate'], removed: ['retire'],
+    argumentChanges: [{
+      instruction: 'configure', before: [{ name: 'limit', type: 'u64' }], after: [{ name: 'limit', type: 'u128' }],
+    }],
+    accountChanges: [{
+      instruction: 'configure',
+      before: [{ path: ['vault'], signer: false, writable: true, optional: false }],
+      after: [{ path: ['vault'], signer: true, writable: false, optional: false }],
+    }],
+  });
+
+  writeFileSync(proposedIdl, Buffer.concat([after, Buffer.from([10])]));
+  const changed = await invoke(...args);
+  assert.equal(changed.code, 1, changed.stderr);
+  assert.deepEqual(JSON.parse(changed.stdout).idl.proposed, { status: 'unavailable', reason: 'hash-mismatch' });
+});
