@@ -70,6 +70,16 @@ export const bundleSchema = z.strictObject({
   entries: z.array(z.strictObject({ record: recordSchema, proof: z.array(proofStepSchema) })).min(1),
 });
 
+export const releaseManifestSchema = z.strictObject({
+  version: z.literal(1),
+  repoId: repoIdSchema,
+  commit: commitSchema,
+  merkleRoot: hashSchema,
+  artifactHash: hashSchema,
+  artifactBytes: countSchema.positive(),
+  signer: addressSchema,
+});
+
 export const anchorTargetSchema = z.strictObject({
   network: networkSchema,
   programId: addressSchema,
@@ -102,6 +112,7 @@ export type Payload = z.infer<typeof payloadSchema>;
 export type SignedRecord = z.infer<typeof recordSchema>;
 export type ProofStep = z.infer<typeof proofStepSchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
+export type ReleaseManifest = z.infer<typeof releaseManifestSchema>;
 export type Network = z.infer<typeof networkSchema>;
 export type PendingAnchor = z.infer<typeof pendingAnchorSchema>;
 export type ReleaseReceipt = z.infer<typeof receiptSchema>;
