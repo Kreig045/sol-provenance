@@ -128,6 +128,7 @@ test('signs five commits offline, builds deterministic proofs, and rejects one a
 test('builds version 2 proofs from persisted salts and reuses the pending root', (context) => {
   const fixture = project(context);
   const { commits, bundle } = prepareBundle(fixture);
+  fixture.expectFail(/Disclosures require a version 2 bundle/, 'disclose', '--commit', commits[0]);
   const pendingPath = join(fixture.repo, '.provenance', PENDING_BUNDLE_FILE);
   const salted = fixture.pvs('bundle', '--proof-version', '2');
   const pending = readJson(pendingPath, saltedBundleSchema);
@@ -139,8 +140,14 @@ test('builds version 2 proofs from persisted salts and reuses the pending root',
   assert.deepEqual(disclosure, {
     version: 2, ...pending.entries.find(({ record }) => record.payload.commit === commits[0]),
   });
+  const serialized = JSON.stringify(disclosure);
+  for (const { record, salt } of pending.entries) {
+    if (record.payload.commit === commits[0]) continue;
+    assert(!serialized.includes(record.payload.commit));
+    assert(!serialized.includes(salt));
+  }
   const proofPath = join(fixture.repo, 'disclosure.json');
-  writeFileSync(proofPath, JSON.stringify(disclosure));
+  writeFileSync(proofPath, serialized);
   const verification = spawnSync(process.execPath, [binary, 'verify-disclosure', '--proof', proofPath,
     '--root', salted.merkleRoot], { cwd: resolve(fixture.repo, '..'), encoding: 'utf8' });
   assert.equal(verification.status, 0, verification.stderr);

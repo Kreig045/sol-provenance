@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import nacl from 'tweetnacl';
 import { fingerprintArtifact } from '../dist/anchor.js';
 import { signPayload, signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
-import { assertBundle, buildSaltedBundle, saltRecords, validateLedger, verifyDisclosure } from '../dist/merkle.js';
+import { assertBundle, buildSaltedBundle, saltRecords, validateLedger, verifyDisclosure, verifyProof } from '../dist/merkle.js';
 import { canonicalJson, disclosureSchema, receiptSchema, releaseManifestSchema } from '../dist/model.js';
 import { verifyReleaseArtifact, verifyReleaseReceipt } from '../dist/release.js';
 
@@ -21,6 +21,9 @@ test('verifies the published Devnet v1 release fixture', () => {
 
   assert.equal(bundle.version, 1);
   assertBundle(bundle, bundle.repoId, ledger);
+  const [{ record, proof }] = bundle.entries;
+  assert.deepEqual(record, fixture.attestation);
+  verifyProof(record, proof, bundle.merkleRoot);
   assert.equal(receipt.artifactHash, fixture.upgraded.installedSha256);
 });
 
