@@ -1,0 +1,91 @@
+import { z } from 'zod';
+import { accountTypeDefinitions, type AnchorIdl, idlFieldSchema, idlTypeSchema,
+  nameSchema, uniqueNames, type IdlType,
+} from './idl-model.js';
+
+interface Field {
+  name: string;
+  layout: Layout;
+}
+interface Variant {
+  name: string;
+  fields: Field[];
+}
+type Layout = { kind: 'scalar'; type: string }
+  | { kind: 'array'; length: number; item: Layout }
+  | { kind: 'vec' | 'option'; item: Layout }
+  | { kind: 'struct'; fields: Field[] }
+  | { kind: 'enum'; variants: Variant[] };
+
+type AccountLayout = { status: 'available'; layout: Layout } | { status: 'unavailable'; reason: string };
+
+const fieldsSchema = z.union([z.array(idlFieldSchema).refine(uniqueNames), z.array(idlTypeSchema)]).optional();
+const definitionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('struct'), fields: fieldsSchema }),
+  z.object({ kind: z.literal('enum'), variants: z.array(z.object({ name: nameSchema, fields: fieldsSchema }))
+    .min(1).max(256).refine(uniqueNames) }),
+  z.object({ kind: z.literal('type'), alias: idlTypeSchema }),
+]);
+
+export function resolveAccountLayouts(idl: AnchorIdl): Map<string, AccountLayout> {
+  const definitions = new Map(idl.types.map((type) => [type.name, type]));
+  const cache = new Map<string, Layout>();
+  const active = new Set<string>();
+
+  function resolveType(type: IdlType): Layout {
+    if (type === 'bytes') return { kind: 'vec', item: { kind: 'scalar', type: 'u8' } };
+    if (typeof type === 'string') return { kind: 'scalar', type };
+    if ('option' in type) return { kind: 'option', item: resolveType(type.option) };
+    if ('vec' in type) return { kind: 'vec', item: resolveType(type.vec) };
+    if ('array' in type && typeof type.array[1] === 'number') {
+      return { kind: 'array', item: resolveType(type.array[0]), length: type.array[1] };
+    }
+    if ('defined' in type && !type.defined.generics?.length) return resolveDefinition(type.defined.name);
+    throw new Error('Unresolved generic Borsh type');
+  }
+
+  function fields(entries: z.infer<typeof fieldsSchema>): Field[] {
+    return (entries ?? []).map((entry, index) => {
+      if (typeof entry === 'object' && 'name' in entry) return { name: entry.name, layout: resolveType(entry.type) };
+      return { name: String(index), layout: resolveType(entry) };
+    });
+  }
+
+  function resolveDefinition(name: string): Layout {
+    const saved = cache.get(name);
+    if (saved) return saved;
+    if (active.has(name)) throw new Error('Recursive type: ' + name);
+    const definition = definitions.get(name);
+    if (!definition) throw new Error('Missing type definition: ' + name);
+    if (definition.serialization !== undefined && definition.serialization !== 'borsh') {
+      throw new Error('Unsupported serialization: ' + name);
+    }
+    if (definition.generics?.length) throw new Error('Unresolved generic type: ' + name);
+    const parsed = definitionSchema.safeParse(definition.type);
+    if (!parsed.success) throw new Error('Unsupported type definition: ' + name);
+    const type = parsed.data;
+    active.add(name);
+    try {
+      let layout: Layout;
+      switch (type.kind) {
+        case 'struct': layout = { kind: 'struct', fields: fields(type.fields) }; break;
+        case 'enum': layout = { kind: 'enum', variants: type.variants.map((variant) =>
+          ({ name: variant.name, fields: fields(variant.fields) })) }; break;
+        case 'type': layout = resolveType(type.alias); break;
+      }
+      cache.set(name, layout);
+      return layout;
+    } finally {
+      active.delete(name);
+    }
+  }
+
+  return new Map([...accountTypeDefinitions(idl)].map(([name]): [string, AccountLayout] => {
+    try {
+      return [name, { status: 'available', layout: resolveDefinition(name) }];
+    } catch (failure) {
+      if (!(failure instanceof Error)) throw failure;
+      return [name, { status: 'unavailable', reason: failure.message }];
+    }
+  }));
+}

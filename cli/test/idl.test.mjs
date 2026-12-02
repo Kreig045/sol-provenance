@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { resolveAccountLayouts } from '../dist/borsh.js';
 import { accountTypeDefinitions, idlSchema } from '../dist/idl-model.js';
 import { readIdlInput, reviewIdl } from '../dist/idl.js';
 
@@ -93,4 +94,29 @@ test('links accounts to matching type definitions without adding unreferenced ty
     ...document(), accounts: [declaration('Vault'), declaration('Missing')], types: [definition('Other'), vault],
   });
   assert.deepEqual([...accountTypeDefinitions(idl)], [['Vault', vault], ['Missing', undefined]]);
+});
+
+const field = (name, type) => ({ name, type });
+const defined = (name) => ({ defined: { name } });
+const accountsDocument = (accounts, types) => ({ ...document(), accounts: accounts.map(declaration), types });
+
+test('resolves nested Borsh shapes and isolates missing, recursive and non-Borsh definitions', () => {
+  const vault = definition('Vault', [field('holders', { vec: defined('Holder') })]);
+  const holder = definition('Holder', [field('key', 'pubkey'), field('quantity', { option: 'u64' })]);
+  const loop = definition('Loop', [field('child', defined('Loop'))]);
+  const zeroCopy = { ...definition('ZeroCopy'), serialization: 'bytemuck' };
+  const idl = idlSchema.parse(accountsDocument(['Vault', 'Missing', 'Loop', 'ZeroCopy'], [vault, holder, loop, zeroCopy]));
+  const layouts = resolveAccountLayouts(idl);
+  assert.deepEqual(layouts.get('Vault'), {
+    status: 'available',
+    layout: { kind: 'struct', fields: [{
+      name: 'holders', layout: { kind: 'vec', item: { kind: 'struct', fields: [
+        { name: 'key', layout: { kind: 'scalar', type: 'pubkey' } },
+        { name: 'quantity', layout: { kind: 'option', item: { kind: 'scalar', type: 'u64' } } },
+      ] } },
+    }] },
+  });
+  assert.match(layouts.get('Missing').reason, /Missing type definition/);
+  assert.match(layouts.get('Loop').reason, /Recursive type/);
+  assert.match(layouts.get('ZeroCopy').reason, /Unsupported serialization/);
 });
