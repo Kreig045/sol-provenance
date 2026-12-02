@@ -5,7 +5,7 @@ import nacl from 'tweetnacl';
 import { z } from 'zod';
 import {
   canonicalJson, FORMAT_VERSION, type KeyRole, keyMetadataSchema, type Payload, type SignedRecord,
-  releaseManifestSchema, type ReleaseManifest, type SignedRelease,
+  releaseManifestSchema, type ReleaseManifest, signedReleaseSchema, type SignedRelease,
 } from './model.js';
 import { checkLocalEntry, readJson } from './store.js';
 
@@ -81,4 +81,15 @@ export function signReleaseManifest(manifest: ReleaseManifest, key: Keypair): Si
   if (validated.signer !== key.publicKey.toBase58()) throw new Error('The release signer does not match the signing key');
   const signature = nacl.sign.detached(signatureMessage(RELEASE_SIGNATURE_DOMAIN, validated), key.secretKey);
   return { manifest: validated, signature: Buffer.from(signature).toString('hex') };
+}
+
+export function verifyReleaseSignature(signed: SignedRelease, trustedSigner: string): ReleaseManifest {
+  const { manifest, signature } = signedReleaseSchema.parse(signed);
+  const signer = new PublicKey(trustedSigner);
+  if (manifest.signer !== signer.toBase58()) throw new Error('The release signer is not trusted');
+  if (!nacl.sign.detached.verify(signatureMessage(RELEASE_SIGNATURE_DOMAIN, manifest),
+    Buffer.from(signature, 'hex'), signer.toBytes())) {
+    throw new Error('Invalid Ed25519 release signature');
+  }
+  return manifest;
 }

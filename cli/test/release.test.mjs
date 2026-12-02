@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import nacl from 'tweetnacl';
 import { fingerprintArtifact } from '../dist/anchor.js';
-import { signReleaseManifest } from '../dist/keys.js';
+import { signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
 import { assertBundle, validateLedger } from '../dist/merkle.js';
 import { canonicalJson, receiptSchema, releaseManifestSchema } from '../dist/model.js';
 
@@ -58,4 +58,16 @@ test('computes the artifact hash and length across stream chunks', async () => {
     artifactHash: createHash('sha256').update(artifact).digest('hex'),
     artifactBytes: artifact.length,
   });
+});
+
+test('requires a valid release signature from the trusted public key', () => {
+  const key = Keypair.generate();
+  const signer = key.publicKey.toBase58();
+  const payload = { ...manifest, signer };
+  const signed = signReleaseManifest(payload, key);
+
+  assert.deepEqual(verifyReleaseSignature(signed, signer), payload);
+  assert.throws(() => verifyReleaseSignature(signed, manifest.signer), /signer is not trusted/);
+  const modified = { ...signed, manifest: { ...payload, artifactBytes: payload.artifactBytes + 1 } };
+  assert.throws(() => verifyReleaseSignature(modified, signer), /Invalid Ed25519 release signature/);
 });
