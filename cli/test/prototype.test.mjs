@@ -135,6 +135,10 @@ test('builds version 2 proofs from persisted salts and reuses the pending root',
   assert.notEqual(salted.merkleRoot, bundle.merkleRoot);
   assert.equal(new Set(pending.entries.map(({ salt }) => salt)).size, commits.length);
   assert.equal(fixture.pvs('bundle').merkleRoot, salted.merkleRoot);
+  const disclosure = fixture.pvs('disclose', '--commit', commits[0]);
+  assert.deepEqual(disclosure, {
+    version: 2, ...pending.entries.find(({ record }) => record.payload.commit === commits[0]),
+  });
   for (const commit of commits) {
     assert.equal(fixture.pvs('verify', '--commit', commit).merkleProofVerified, true);
   }

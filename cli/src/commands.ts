@@ -4,7 +4,7 @@ import { countAddedGitLines, gitCommitDigest, resolveCommit } from './git.js';
 import { generateKey, selectKey, signPayload, signReleaseManifest, verifyReleaseSignature } from './keys.js';
 import { assertBundle, buildBundle, buildSaltedBundle, saltRecords, validateLedger, verifyProof } from './merkle.js';
 import {
-  type AuthorType, type Bundle, canonicalJson, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema,
+  type AuthorType, type Bundle, canonicalJson, type Disclosure, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema,
   SALTED_BUNDLE_VERSION, settingsSchema, type SignedRecord, signedReleaseSchema,
 } from './model.js';
 import { resolveReleaseCommit, verifyReleaseArtifact, verifyReleaseReceipt } from './release.js';
@@ -86,6 +86,14 @@ function readValidatedReleases(store: string, repoId: string, ledger: Map<string
   return { releases, anchoredCommits };
 }
 
+function readCommitBundle(store: string, repoId: string, ledger: Map<string, SignedRecord>, commit: string) {
+  const { releases } = readValidatedReleases(store, repoId, ledger);
+  const receipt = releases.find((release) => release.bundle.entries.some(({ record }) => record.payload.commit === commit));
+  const batch = receipt?.bundle ?? readPendingBundle(store);
+  if (batch && !receipt) assertBundle(batch, repoId, ledger);
+  return { batch, receipt };
+}
+
 export async function bundle(repoRoot: string, requestedVersion?: Bundle['version']) {
   const store = storePath(repoRoot);
   const { repoId } = readSettings(store);
@@ -132,11 +140,8 @@ export async function signRelease(repoRoot: string, options: { commit: string; a
   const { repoId } = readSettings(store);
   const ledger = validateLedger(repoId, readLedger(store));
   const commit = resolveCommit(repoRoot, options.commit);
-  const { releases } = readValidatedReleases(store, repoId, ledger);
-  const receipt = releases.find((release) => release.bundle.entries.some(({ record }) => record.payload.commit === commit));
-  const batch = receipt?.bundle ?? readPendingBundle(store);
+  const { batch, receipt } = readCommitBundle(store, repoId, ledger, commit);
   if (!batch) throw new Error('Run pvs bundle before signing a release');
-  if (!receipt) assertBundle(batch, repoId, ledger);
   resolveReleaseCommit(repoRoot, commit, batch);
 
   const artifact = await fingerprintArtifact(resolve(options.artifact));
@@ -164,6 +169,18 @@ export async function verifyRelease(options: {
   return { verified: true, ...manifest, networkVerified: options.publication !== undefined };
 }
 
+export function disclose(repoRoot: string, reference: string): Disclosure {
+  const store = storePath(repoRoot);
+  const { repoId } = readSettings(store);
+  const commit = resolveCommit(repoRoot, reference);
+  const ledger = validateLedger(repoId, readLedger(store));
+  const { batch } = readCommitBundle(store, repoId, ledger, commit);
+  if (batch?.version !== SALTED_BUNDLE_VERSION) throw new Error('Disclosures require a version 2 bundle');
+  const entry = batch.entries.find(({ record }) => record.payload.commit === commit);
+  if (!entry) throw new Error(`No Merkle proof for Git commit ${commit}`);
+  return { version: SALTED_BUNDLE_VERSION, ...entry };
+}
+
 export async function verify(
   repoRoot: string, options: Partial<NetworkOptions> & { commit: string; artifact?: string },
 ) {
@@ -176,11 +193,8 @@ export async function verify(
   if (gitCommitDigest(repoRoot, commit) !== record.payload.commitDigest) {
     throw new Error('The Git commit object does not match the signed digest');
   }
-  const { releases } = readValidatedReleases(store, repoId, ledger);
-  const receipt = releases.find((release) => release.bundle.entries.some((entry) => entry.record.payload.commit === commit));
-  const batch = receipt?.bundle ?? readPendingBundle(store);
+  const { batch, receipt } = readCommitBundle(store, repoId, ledger, commit);
   if (!batch) throw new Error('Run pvs bundle to generate a Merkle proof');
-  if (!receipt) assertBundle(batch, repoId, ledger);
   const entry = batch.entries.find((candidate) => candidate.record.payload.commit === commit);
   if (!entry) throw new Error(`No Merkle proof for Git commit ${commit}`);
   const salt = 'salt' in entry && typeof entry.salt === 'string' ? entry.salt : undefined;
