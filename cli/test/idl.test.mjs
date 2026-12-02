@@ -64,3 +64,21 @@ test('reports changed argument types and order while ignoring JSON key order', (
   assert.deepEqual(reviewIdl(before, after, program).instructions.argumentChanges,
     [{ instruction: 'set', before: previous, after: next }]);
 });
+
+test('compares nested account paths and defaults omitted flags to false', () => {
+  const previous = [{ name: 'group', accounts: [{ name: 'vault', writable: true }, { name: 'own' }] }];
+  const next = [{ name: 'group', accounts: [{ name: 'own', signer: true }, { name: 'vault', optional: true }] }];
+  const before = data(document([instruction('set', [], previous), instruction('keep', [], [{ name: 'vault' }])]));
+  const after = data(document([instruction('set', [], next), instruction('keep', [], [{ name: 'vault', signer: false }])]));
+  assert.deepEqual(reviewIdl(before, after, program).instructions.accountChanges, [{
+    instruction: 'set',
+    before: [
+      { path: ['group', 'vault'], signer: false, writable: true, optional: false },
+      { path: ['group', 'own'], signer: false, writable: false, optional: false },
+    ],
+    after: [
+      { path: ['group', 'own'], signer: true, writable: false, optional: false },
+      { path: ['group', 'vault'], signer: false, writable: false, optional: true },
+    ],
+  }]);
+});

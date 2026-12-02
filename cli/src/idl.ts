@@ -86,21 +86,38 @@ function summarize(input: IdlInput) {
   return input.status === 'available' ? { status: input.status, hashVerified: input.hashVerified } : input;
 }
 
+type AccountMeta = { path: string[]; signer: boolean; writable: boolean; optional: boolean };
+
+function accountMetas(accounts: InstructionAccount[], group: string[] = []): AccountMeta[] {
+  return accounts.flatMap((account) => {
+    const path = [...group, account.name];
+    if (account.accounts) return accountMetas(account.accounts, path);
+    return { path, signer: account.signer ?? false, writable: account.writable ?? false, optional: account.optional ?? false };
+  });
+}
+
 function compareInstructions(before: AnchorIdl, after: AnchorIdl) {
   const current = new Map(before.instructions.map((instruction) => [instruction.name, instruction]));
   const proposed = new Map(after.instructions.map((instruction) => [instruction.name, instruction]));
   const argumentChanges = [];
-  for (const name of [...proposed.keys()].sort()) {
-    const previous = current.get(name);
-    const next = proposed.get(name)!;
-    if (previous && canonicalJson(previous.args) !== canonicalJson(next.args)) {
-      argumentChanges.push({ instruction: name, before: previous.args, after: next.args });
+  const accountChanges = [];
+  for (const next of after.instructions.toSorted((a, b) => a.name.localeCompare(b.name, 'en'))) {
+    const previous = current.get(next.name);
+    if (!previous) continue;
+    if (canonicalJson(previous.args) !== canonicalJson(next.args)) {
+      argumentChanges.push({ instruction: next.name, before: previous.args, after: next.args });
+    }
+    const previousAccounts = accountMetas(previous.accounts);
+    const nextAccounts = accountMetas(next.accounts);
+    if (canonicalJson(previousAccounts) !== canonicalJson(nextAccounts)) {
+      accountChanges.push({ instruction: next.name, before: previousAccounts, after: nextAccounts });
     }
   }
   return {
     added: [...proposed.keys()].filter((name) => !current.has(name)).sort(),
     removed: [...current.keys()].filter((name) => !proposed.has(name)).sort(),
     argumentChanges,
+    accountChanges,
   };
 }
 
