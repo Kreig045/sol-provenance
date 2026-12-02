@@ -55,3 +55,12 @@ test('lists added and removed IDL instructions in stable order', () => {
   assert.deepEqual(instructions.added, ['a_new', 'z_new']);
   assert.deepEqual(instructions.removed, ['old']);
 });
+
+test('reports changed argument types and order while ignoring JSON key order', () => {
+  const previous = [{ name: 'limit', type: 'u64' }, { name: 'count', type: 'u8' }];
+  const next = [{ type: 'u8', name: 'count' }, { type: 'i64', name: 'limit' }];
+  const before = data(document([instruction('set', previous), instruction('keep', previous)]));
+  const after = data(document([instruction('set', next), instruction('keep', previous.map(({ name, type }) => ({ type, name })))]));
+  assert.deepEqual(reviewIdl(before, after, program).instructions.argumentChanges,
+    [{ instruction: 'set', before: previous, after: next }]);
+});

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { addressSchema, sha256 } from './model.js';
+import { addressSchema, canonicalJson, sha256 } from './model.js';
 
 export function readIdlInput(path?: string): Buffer | undefined {
   if (!path) return undefined;
@@ -89,9 +89,18 @@ function summarize(input: IdlInput) {
 function compareInstructions(before: AnchorIdl, after: AnchorIdl) {
   const current = new Map(before.instructions.map((instruction) => [instruction.name, instruction]));
   const proposed = new Map(after.instructions.map((instruction) => [instruction.name, instruction]));
+  const argumentChanges = [];
+  for (const name of [...proposed.keys()].sort()) {
+    const previous = current.get(name);
+    const next = proposed.get(name)!;
+    if (previous && canonicalJson(previous.args) !== canonicalJson(next.args)) {
+      argumentChanges.push({ instruction: name, before: previous.args, after: next.args });
+    }
+  }
   return {
     added: [...proposed.keys()].filter((name) => !current.has(name)).sort(),
     removed: [...current.keys()].filter((name) => !proposed.has(name)).sort(),
+    argumentChanges,
   };
 }
 
