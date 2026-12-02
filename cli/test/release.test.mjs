@@ -9,7 +9,7 @@ import { fingerprintArtifact } from '../dist/anchor.js';
 import { signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
 import { assertBundle, validateLedger } from '../dist/merkle.js';
 import { canonicalJson, receiptSchema, releaseManifestSchema } from '../dist/model.js';
-import { verifyReleaseArtifact } from '../dist/release.js';
+import { verifyReleaseArtifact, verifyReleaseReceipt } from '../dist/release.js';
 
 const fixturePath = new URL('../../docs/english/devnet-upgrade.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
@@ -80,4 +80,13 @@ test('rejects an artifact with a different size or hash', async () => {
   await verifyReleaseArtifact(payload, path);
   await assert.rejects(verifyReleaseArtifact({ ...payload, artifactBytes: bytes.length + 1 }, path), /artifact length/);
   await assert.rejects(verifyReleaseArtifact({ ...payload, artifactHash: '0'.repeat(64) }, path), /artifact hash/);
+});
+
+test('rejects a receipt for a different release or source commit before querying Solana', async () => {
+  const receipt = receiptSchema.parse(fixture.release);
+  const options = { network: receipt.network };
+  await assert.rejects(verifyReleaseReceipt({ ...manifest, merkleRoot: '0'.repeat(64) }, receipt, options),
+    /receipt does not match the signed release manifest/);
+  await assert.rejects(verifyReleaseReceipt({ ...manifest, commit: '0'.repeat(40) }, receipt, options),
+    /signed Git commit is not in the published release/);
 });
