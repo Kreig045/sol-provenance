@@ -4,9 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { releaseAddress } from '../dist/chain.js';
+import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment } from '../dist/loader.js';
-import { expectedExecutable, inspectionOptionsSchema, readUpgradeManifest } from '../dist/upgrade.js';
+import { expectedExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
 
 const publicKey = '11111111111111111111111111111111';
 const target = { network: 'localnet', program: publicKey, buffer: publicKey };
@@ -92,4 +94,52 @@ test('reads the canonical ProgramData and validates its link to the program', as
   await assert.rejects(readProgramDeployment(rpc, program), /Invalid loader-v3 ProgramData account/);
   accounts.delete(programData.toBase58());
   assert.equal(await readProgramDeployment(rpc, program), undefined);
+});
+
+function guardedRelease(program, executable, slot = 25) {
+  const guard = Keypair.generate().publicKey;
+  const repository = Keypair.generate().publicKey;
+  const release = releaseAddress(guard, repository, '0');
+  const [approval] = PublicKey.findProgramAddressSync([Buffer.from('demo-approval'), release.toBuffer(), program.toBuffer()], guard);
+  const [authority] = PublicKey.findProgramAddressSync([Buffer.from('demo-upgrade'), repository.toBuffer(), program.toBuffer()], guard);
+  const root = 'ab'.repeat(32);
+  const releaseData = Buffer.alloc(167);
+  sha256('account:Release').copy(releaseData, 0, 0, 8);
+  repository.toBuffer().copy(releaseData, 8);
+  Buffer.from(root, 'hex').copy(releaseData, 48);
+  releaseData.writeUInt32LE(1, 80);
+  releaseData[86] = 1;
+  Buffer.from(executable.artifactHash, 'hex').copy(releaseData, 87);
+  guard.toBuffer().copy(releaseData, 119);
+
+  const approvalData = Buffer.alloc(53);
+  sha256('account:DemoUpgradeApproval').copy(approvalData, 0, 0, 8);
+  Buffer.from(executable.artifactHash, 'hex').copy(approvalData, 8);
+  approvalData.writeUInt32LE(executable.artifactBytes, 40);
+  approvalData.writeBigUInt64LE(BigInt(slot), 44);
+  return { guard, release, approval, authority, root, releaseData, approvalData };
+}
+
+test('distinguishes a release awaiting approval, a current approval and a stale or used approval', async () => {
+  const program = Keypair.generate().publicKey;
+  const fingerprint = { artifactHash: 'ca'.repeat(32), artifactBytes: 3 };
+  const fixture = guardedRelease(program, fingerprint);
+  const { guard, release, approval, authority, releaseData, approvalData } = fixture;
+  const { programData } = deployedProgram(program, authority);
+  const deployment = { programData, slot: 25, upgradeAuthority: authority };
+  const accounts = new Map([[release.toBase58(), account(guard, releaseData)]]);
+  const rpc = { getAccountInfo: async (key) => accounts.get(key.toBase58()) ?? null };
+  const read = (state = deployment) => readUpgradeApproval(rpc, guard, release, program, state);
+
+  assert.equal((await read()).state, 'not-approved');
+  accounts.set(approval.toBase58(), account(guard, approvalData));
+  const approved = await read();
+  assert.equal(approved.state, 'approved');
+  assert.deepEqual(approved.executable, fingerprint);
+  assert.equal((await read({ ...deployment, slot: 26 })).state, 'stale');
+  assert.equal((await read({ ...deployment, upgradeAuthority: null })).state, 'authority-mismatch');
+  approvalData[52] = 1;
+  assert.equal((await read()).state, 'used');
+  approvalData[8] ^= 1;
+  await assert.rejects(read(), /approval does not match the on-chain release/);
 });
