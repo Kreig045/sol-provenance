@@ -45,3 +45,13 @@ test('verifies supplied IDLs against signed digests without normalizing the file
   assert.deepEqual(reviewIdl(valid, changed, program, { proposed: hash }).proposed,
     { status: 'unavailable', reason: 'hash-mismatch' });
 });
+
+const instruction = (name, args = [], accounts = []) => ({ name, args, accounts, discriminator: [1, 2, 3] });
+
+test('lists added and removed IDL instructions in stable order', () => {
+  const before = data(document([instruction('old'), instruction('keep')]));
+  const after = data(document([instruction('z_new'), instruction('keep'), instruction('a_new')]));
+  const { instructions } = reviewIdl(before, after, program);
+  assert.deepEqual(instructions.added, ['a_new', 'z_new']);
+  assert.deepEqual(instructions.removed, ['old']);
+});

@@ -86,6 +86,15 @@ function summarize(input: IdlInput) {
   return input.status === 'available' ? { status: input.status, hashVerified: input.hashVerified } : input;
 }
 
+function compareInstructions(before: AnchorIdl, after: AnchorIdl) {
+  const current = new Map(before.instructions.map((instruction) => [instruction.name, instruction]));
+  const proposed = new Map(after.instructions.map((instruction) => [instruction.name, instruction]));
+  return {
+    added: [...proposed.keys()].filter((name) => !current.has(name)).sort(),
+    removed: [...current.keys()].filter((name) => !proposed.has(name)).sort(),
+  };
+}
+
 export function reviewIdl(
   current: Buffer | undefined, proposed: Buffer | undefined, program: string,
   hashes: { current?: string; proposed?: string } = {},
@@ -96,5 +105,7 @@ export function reviewIdl(
     status: before.status === 'available' && after.status === 'available' ? 'available' as const : 'unavailable' as const,
     current: summarize(before),
     proposed: summarize(after),
+    ...(before.status === 'available' && after.status === 'available'
+      ? { instructions: compareInstructions(before.document, after.document) } : {}),
   };
 }
