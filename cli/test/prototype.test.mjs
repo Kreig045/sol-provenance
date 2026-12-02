@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { gitCommitDigest } from '../dist/git.js';
 import { loadKeypair } from '../dist/keys.js';
+import { resolveReleaseCommit } from '../dist/release.js';
 
 const binary = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 const rpcUrl = process.env.PVS_TEST_RPC;
@@ -114,6 +116,22 @@ test('signs five commits offline, builds deterministic proofs, and rejects one a
   }
   tamperWithLedger(fixture.repo);
   fixture.expectFail(/Invalid Ed25519 signature/, 'verify', '--commit', commits[0]);
+});
+
+test('requires the release source to be a Git commit in the bundle', (context) => {
+  const { repo, git } = project(context);
+  git('commit', '--quiet', '--allow-empty', '-m', 'Release source');
+  const commit = git('rev-parse', 'HEAD');
+  git('commit', '--quiet', '--allow-empty', '-m', 'Another revision');
+  const unrelated = git('rev-parse', 'HEAD');
+  const payload = { commit, commitDigest: gitCommitDigest(repo, commit) };
+  const bundle = { entries: [{ record: { payload } }] };
+
+  assert.equal(resolveReleaseCommit(repo, commit.slice(0, 12), bundle), commit);
+  assert.throws(() => resolveReleaseCommit(repo, unrelated, bundle), /not in the release bundle/);
+  assert.throws(() => resolveReleaseCommit(repo, '0'.repeat(commit.length), bundle), /missing or ambiguous/);
+  payload.commitDigest = '0'.repeat(64);
+  assert.throws(() => resolveReleaseCommit(repo, commit, bundle), /does not match the signed Git commit digest/);
 });
 
 test('counts added lines and signs same input idempotently', (context) => {
