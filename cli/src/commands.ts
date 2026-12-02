@@ -1,11 +1,13 @@
 import { resolve } from 'node:path';
 import { anchorPendingBundle, fingerprintArtifact, type NetworkOptions, verifyNetworkReceipt } from './anchor.js';
 import { countAddedGitLines, gitCommitDigest, resolveCommit } from './git.js';
-import { generateKey, selectKey, signPayload } from './keys.js';
+import { generateKey, selectKey, signPayload, signReleaseManifest, verifyReleaseSignature } from './keys.js';
 import { assertBundle, buildBundle, validateLedger, verifyProof } from './merkle.js';
 import {
-  type AuthorType, canonicalJson, FORMAT_VERSION, type KeyRole, payloadSchema, settingsSchema, type SignedRecord,
+  type AuthorType, canonicalJson, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema, settingsSchema,
+  type SignedRecord, signedReleaseSchema,
 } from './model.js';
+import { resolveReleaseCommit, verifyReleaseArtifact, verifyReleaseReceipt } from './release.js';
 import {
   initializeStore, LEDGER_FILE, PENDING_BUNDLE_FILE, readJson, readLedger, readPendingAnchor, readPendingBundle,
   readReleases, readSettings, replaceJson, replaceText, SETTINGS_FILE, storePath, withWriteLock,
@@ -111,6 +113,44 @@ export async function anchor(repoRoot: string, options: NetworkOptions & { payer
     });
     return { ...receipt, merkleRoot: batch.merkleRoot, commitCount: batch.commitCount, aiBps: batch.aiBps };
   });
+}
+
+export async function signRelease(repoRoot: string, options: { commit: string; artifact: string; key?: string }) {
+
+  const store = storePath(repoRoot);
+  const { repoId } = readSettings(store);
+  const ledger = validateLedger(repoId, readLedger(store));
+  const commit = resolveCommit(repoRoot, options.commit);
+  const { releases } = readValidatedReleases(store, repoId, ledger);
+  const receipt = releases.find((release) => release.bundle.entries.some(({ record }) => record.payload.commit === commit));
+  const batch = receipt?.bundle ?? readPendingBundle(store);
+  if (!batch) throw new Error('Run pvs bundle before signing a release');
+  if (!receipt) assertBundle(batch, repoId, ledger);
+  resolveReleaseCommit(repoRoot, commit, batch);
+
+  const artifact = await fingerprintArtifact(resolve(options.artifact));
+  if (receipt?.artifactHash && receipt.artifactHash !== artifact.artifactHash) {
+    throw new Error('The artifact hash does not match the published release');
+  }
+  const key = selectKey(store, 'human', options.key);
+  return signReleaseManifest({
+    version: 1, repoId, commit, merkleRoot: batch.merkleRoot, ...artifact, signer: key.publicKey.toBase58(),
+  }, key);
+}
+
+export async function verifyRelease(options: {
+  manifest: string; signer: string; artifact: string; publication?: NetworkOptions & { receipt: string };
+}) {
+  const signed = readJson(resolve(options.manifest), signedReleaseSchema);
+  if (!signed) throw new Error('Release manifest file is missing');
+  const manifest = verifyReleaseSignature(signed, options.signer);
+  await verifyReleaseArtifact(manifest, resolve(options.artifact));
+  if (options.publication) {
+    const receipt = readJson(resolve(options.publication.receipt), receiptSchema);
+    if (!receipt) throw new Error('Release receipt file is missing');
+    await verifyReleaseReceipt(manifest, receipt, options.publication);
+  }
+  return { verified: true, ...manifest, networkVerified: options.publication !== undefined };
 }
 
 export async function verify(

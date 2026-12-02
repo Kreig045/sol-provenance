@@ -134,6 +134,29 @@ test('requires the release source to be a Git commit in the bundle', (context) =
   assert.throws(() => resolveReleaseCommit(repo, commit, bundle), /does not match the signed Git commit digest/);
 });
 
+test('signs and verifies a release via pvs and rejects altered evidence', (context) => {
+  const { repo, git, pvs, expectFail } = project(context);
+  git('commit', '--quiet', '--allow-empty', '-m', 'Release source');
+  const commit = git('rev-parse', 'HEAD');
+  const artifact = join(repo, 'program.so');
+  const manifest = join(repo, 'manifest.json');
+  writeFileSync(artifact, 'release bytes');
+  pvs('init', '--repo-id', 'signed-release');
+  const { publicKey } = pvs('keygen', '--role', 'human', '--name', 'reviewer');
+  pvs('sign', '--commit', commit, '--author-type', 'human');
+  const bundle = pvs('bundle');
+  const signed = pvs('sign-release', '--commit', commit, '--artifact', artifact);
+  writeFileSync(manifest, JSON.stringify(signed));
+  const args = ['verify-release', '--manifest', manifest, '--artifact', artifact, '--signer', publicKey];
+  assert.deepEqual(pvs(...args), { verified: true, ...signed.manifest, networkVerified: false });
+  assert.equal(signed.manifest.merkleRoot, bundle.merkleRoot);
+
+  writeFileSync(artifact, 'altered bytes');
+  expectFail(/artifact hash does not match/, ...args);
+  writeFileSync(manifest, JSON.stringify({ ...signed, manifest: { ...signed.manifest, commit: '0'.repeat(commit.length) } }));
+  expectFail(/Invalid Ed25519 release signature/, ...args);
+});
+
 test('counts added lines and signs same input idempotently', (context) => {
   const { repo, git, pvs, expectFail } = project(context);
   pvs('init', '--repo-id', 'manual-and-default-counts');

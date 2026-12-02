@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { anchor, bundle, initialize, keygen, sign, verify } from './commands.js';
+import { anchor, bundle, initialize, keygen, sign, signRelease, verify, verifyRelease } from './commands.js';
 import { findGitRoot } from './git.js';
 import { addressSchema, authorSchema, countSchema, keyRoleSchema, networkSchema, repoIdSchema, signerNameSchema } from './model.js';
 
@@ -9,13 +9,17 @@ pvs keygen --role <human|agent> --name <label>
 pvs sign --commit <hash> --author-type <human|ai> [--key <name>] [--model <id>] [--ai-lines <n> --human-lines <n>]
 pvs bundle
 pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--program-id <pubkey>] [--authority <pubkey>] [--rpc-url <url>] [--artifact <path>]
-pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]`;
+pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
+pvs sign-release --commit <hash> --artifact <path> [--key <name>]
+pvs verify-release --manifest <path> --signer <pubkey> --artifact <path> [--receipt <path> --network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]]`;
 const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
   sign: ['commit', 'author-type', 'key', 'model', 'ai-lines', 'human-lines'],
   bundle: [], anchor: ['repo-id', 'payer', 'artifact', ...networkArguments],
   verify: ['commit', 'artifact', ...networkArguments],
+  'sign-release': ['commit', 'artifact', 'key'],
+  'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
 };
 
 function asCount(value?: string): number | undefined {
@@ -34,6 +38,21 @@ async function run(command: string, args: string[]) {
     if (!value) throw new Error(`Missing --${name}`);
     return value;
   };
+  if (command === 'verify-release') {
+    const network = networkSchema.optional().parse(read('network'));
+    const receipt = read('receipt');
+    if (network ? !receipt : receipt !== undefined || networkArguments.slice(1).some((name) => read(name) !== undefined)) {
+      throw new Error('Pass both --receipt and --network to verify a published release');
+    }
+    return verifyRelease({
+      manifest: requireValue('manifest'), signer: addressSchema.parse(requireValue('signer')),
+      artifact: requireValue('artifact'),
+      publication: network && receipt ? {
+        network, receipt, authority: addressSchema.parse(requireValue('authority')), rpcUrl: read('rpc-url'),
+        programId: addressSchema.optional().parse(read('program-id')),
+      } : undefined,
+    });
+  }
   const repoRoot = findGitRoot(process.cwd());
   switch (command) {
     case 'init':
@@ -48,6 +67,11 @@ async function run(command: string, args: string[]) {
       });
     case 'bundle':
       return bundle(repoRoot);
+    case 'sign-release':
+      return signRelease(repoRoot, {
+        commit: requireValue('commit'), artifact: requireValue('artifact'),
+        key: signerNameSchema.optional().parse(read('key')),
+      });
     case 'anchor':
       return anchor(repoRoot, {
         network: networkSchema.parse(requireValue('network')), payer: requireValue('payer'),
