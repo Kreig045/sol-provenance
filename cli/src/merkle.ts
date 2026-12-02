@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { assertSignedRecord } from './keys.js';
 import {
-  type Bundle, canonicalJson, FORMAT_VERSION, HASH_BYTES, type LegacyBundle, MAX_BASIS_POINTS, MAX_COMMITS,
+  type Bundle, canonicalJson, type Disclosure, FORMAT_VERSION, HASH_BYTES, type LegacyBundle, MAX_BASIS_POINTS, MAX_COMMITS,
   type ProofStep, SALTED_BUNDLE_VERSION, type SaltedBundle, type SaltedRecord, sha256, type SignedRecord,
 } from './model.js';
 
@@ -96,6 +96,12 @@ export function verifyProof(record: SignedRecord, proof: ProofStep[], root: stri
     return step.side === 'left' ? hashPair(sibling, computedHash) : hashPair(computedHash, sibling);
   }, hashRecord(record, salt));
   if (calculatedRoot.toString('hex') !== root) throw new Error('Merkle inclusion proof does not match the release root');
+}
+
+export function verifyDisclosure(disclosure: Disclosure, trustedRoot: string): void {
+  const { record, proof, salt } = disclosure;
+  assertSignedRecord(record);
+  verifyProof(record, proof, trustedRoot, salt);
 }
 
 export function assertBundle(bundle: Bundle, repoId: string, records: Map<string, SignedRecord>): void {

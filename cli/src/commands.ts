@@ -2,9 +2,9 @@ import { resolve } from 'node:path';
 import { anchorPendingBundle, fingerprintArtifact, type NetworkOptions, verifyNetworkReceipt } from './anchor.js';
 import { countAddedGitLines, gitCommitDigest, resolveCommit } from './git.js';
 import { generateKey, selectKey, signPayload, signReleaseManifest, verifyReleaseSignature } from './keys.js';
-import { assertBundle, buildBundle, buildSaltedBundle, saltRecords, validateLedger, verifyProof } from './merkle.js';
+import { assertBundle, buildBundle, buildSaltedBundle, saltRecords, validateLedger, verifyDisclosure, verifyProof } from './merkle.js';
 import {
-  type AuthorType, type Bundle, canonicalJson, type Disclosure, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema,
+  type AuthorType, type Bundle, canonicalJson, type Disclosure, disclosureSchema, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema,
   SALTED_BUNDLE_VERSION, settingsSchema, type SignedRecord, signedReleaseSchema,
 } from './model.js';
 import { resolveReleaseCommit, verifyReleaseArtifact, verifyReleaseReceipt } from './release.js';
@@ -179,6 +179,14 @@ export function disclose(repoRoot: string, reference: string): Disclosure {
   const entry = batch.entries.find(({ record }) => record.payload.commit === commit);
   if (!entry) throw new Error(`No Merkle proof for Git commit ${commit}`);
   return { version: SALTED_BUNDLE_VERSION, ...entry };
+}
+
+export function verifyDisclosureFile(path: string, trustedRoot: string) {
+  const disclosure = readJson(resolve(path), disclosureSchema);
+  if (!disclosure) throw new Error('Disclosure file is missing');
+  verifyDisclosure(disclosure, trustedRoot);
+  const { repoId, commit, signer } = disclosure.record.payload;
+  return { verified: true, repoId, commit, signer, merkleRoot: trustedRoot };
 }
 
 export async function verify(

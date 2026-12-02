@@ -139,6 +139,15 @@ test('builds version 2 proofs from persisted salts and reuses the pending root',
   assert.deepEqual(disclosure, {
     version: 2, ...pending.entries.find(({ record }) => record.payload.commit === commits[0]),
   });
+  const proofPath = join(fixture.repo, 'disclosure.json');
+  writeFileSync(proofPath, JSON.stringify(disclosure));
+  const verification = spawnSync(process.execPath, [binary, 'verify-disclosure', '--proof', proofPath,
+    '--root', salted.merkleRoot], { cwd: resolve(fixture.repo, '..'), encoding: 'utf8' });
+  assert.equal(verification.status, 0, verification.stderr);
+  assert.deepEqual(JSON.parse(verification.stdout), {
+    verified: true, repoId: pending.repoId, commit: commits[0],
+    signer: disclosure.record.payload.signer, merkleRoot: salted.merkleRoot,
+  });
   for (const commit of commits) {
     assert.equal(fixture.pvs('verify', '--commit', commit).merkleProofVerified, true);
   }

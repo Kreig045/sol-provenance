@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { anchor, bundle, disclose, initialize, keygen, sign, signRelease, verify, verifyRelease } from './commands.js';
+import { anchor, bundle, disclose, initialize, keygen, sign, signRelease, verify, verifyDisclosureFile, verifyRelease } from './commands.js';
 import { findGitRoot } from './git.js';
-import { addressSchema, authorSchema, bundleVersionSchema, countSchema, keyRoleSchema, networkSchema, repoIdSchema, signerNameSchema } from './model.js';
+import { addressSchema, authorSchema, bundleVersionSchema, countSchema, hashSchema, keyRoleSchema, networkSchema, repoIdSchema, signerNameSchema } from './model.js';
 
 const USAGE = `pvs init --repo-id <name>
 pvs keygen --role <human|agent> --name <label>
 pvs sign --commit <hash> --author-type <human|ai> [--key <name>] [--model <id>] [--ai-lines <n> --human-lines <n>]
 pvs bundle [--proof-version <1|2>]
 pvs disclose --commit <hash>
+pvs verify-disclosure --proof <path> --root <sha256>
 pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--program-id <pubkey>] [--authority <pubkey>] [--rpc-url <url>] [--artifact <path>]
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
 pvs sign-release --commit <hash> --artifact <path> [--key <name>]
@@ -20,6 +21,7 @@ const commands: Record<string, string[]> = {
   bundle: ['proof-version'], anchor: ['repo-id', 'payer', 'artifact', ...networkArguments],
   verify: ['commit', 'artifact', ...networkArguments],
   disclose: ['commit'],
+  'verify-disclosure': ['proof', 'root'],
   'sign-release': ['commit', 'artifact', 'key'],
   'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
 };
@@ -40,6 +42,9 @@ async function run(command: string, args: string[]) {
     if (!value) throw new Error(`Missing --${name}`);
     return value;
   };
+  if (command === 'verify-disclosure') {
+    return verifyDisclosureFile(requireValue('proof'), hashSchema.parse(requireValue('root')));
+  }
   if (command === 'verify-release') {
     const network = networkSchema.optional().parse(read('network'));
     const receipt = read('receipt');
