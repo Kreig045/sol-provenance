@@ -277,3 +277,41 @@ test('reports the reviewed buffer and the release awaiting approval as JSON', as
   assert.deepEqual(report.actual, fixture.executable);
   assert.equal(report.comparison.status, 'match');
 });
+
+test('inspect-upgrade accepts matching bytes and rejects mismatches or unavailable buffers', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const { accounts, buffer, code, guard, invoke, approval } = fixture;
+  accounts.set(guard.approval.toBase58(), account(guard.guard, guard.approvalData));
+  const read = async () => {
+    const result = await invoke(...approval);
+    return { exit: result.code, ...JSON.parse(result.stdout) };
+  };
+  const match = await read();
+  assert.equal(match.exit, 0);
+  assert.equal(match.approval.state, 'approved');
+  assert.deepEqual(match.comparison, { status: 'match', hashMatches: true, lengthMatches: true });
+
+  accounts.set(buffer.toBase58(), bufferAccount(Buffer.from([1, 1, 1, 0]), guard.authority));
+  const wrongHash = await read();
+  assert.equal(wrongHash.exit, 1);
+  assert.deepEqual(wrongHash.comparison, { status: 'mismatch', hashMatches: false, lengthMatches: true });
+
+  accounts.set(buffer.toBase58(), bufferAccount(code.subarray(0, 3), guard.authority));
+  const wrongLength = await read();
+  assert.equal(wrongLength.exit, 1);
+  assert.deepEqual(wrongLength.comparison, { status: 'mismatch', hashMatches: false, lengthMatches: false });
+
+  accounts.delete(buffer.toBase58());
+  const missing = await read();
+  assert.equal(missing.exit, 1);
+  assert.equal(missing.actual, null);
+  assert.deepEqual(missing.comparison, { status: 'unavailable', missing: 'buffer' });
+});
+
+test('inspect-upgrade rejects an invalid address before contacting RPC', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const result = await fixture.invoke(...fixture.signature, '--buffer', '1'.repeat(33));
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /32-byte Solana public key/);
+  assert.deepEqual(fixture.requests, []);
+});
