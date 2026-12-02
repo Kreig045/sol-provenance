@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { accountTypeDefinitions, idlSchema } from '../dist/idl-model.js';
 import { readIdlInput, reviewIdl } from '../dist/idl.js';
 
 test('loads both IDL files as exact bytes and recognizes absent inputs', (context) => {
@@ -81,4 +82,15 @@ test('compares nested account paths and defaults omitted flags to false', () => 
       { path: ['group', 'vault'], signer: false, writable: false, optional: true },
     ],
   }]);
+});
+
+const declaration = (name) => ({ name, discriminator: [1] });
+const definition = (name, fields = []) => ({ name, type: { kind: 'struct', fields } });
+
+test('links accounts to matching type definitions without adding unreferenced types', () => {
+  const vault = definition('Vault');
+  const idl = idlSchema.parse({
+    ...document(), accounts: [declaration('Vault'), declaration('Missing')], types: [definition('Other'), vault],
+  });
+  assert.deepEqual([...accountTypeDefinitions(idl)], [['Vault', vault], ['Missing', undefined]]);
 });
