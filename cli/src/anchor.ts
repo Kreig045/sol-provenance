@@ -21,10 +21,14 @@ export interface NetworkOptions {
   authority?: string;
 }
 
-export async function hashArtifact(path: string): Promise<string> {
+export async function fingerprintArtifact(path: string): Promise<{ artifactHash: string; artifactBytes: number }> {
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest('hex');
+  let artifactBytes = 0;
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk);
+    artifactBytes += chunk.length;
+  }
+  return { artifactHash: hash.digest('hex'), artifactBytes };
 }
 
 function programFor(network: Network, requested?: string): PublicKey {
@@ -80,7 +84,9 @@ export async function anchorPendingBundle(
   const program = programFor(network, options.programId);
   const signer = loadKeypair(options.payer);
   const authority = new PublicKey(options.authority ?? signer.publicKey);
-  const artifactHash = options.artifact ? await hashArtifact(options.artifact) : pending?.artifactHash ?? null;
+  const artifactHash = options.artifact
+    ? (await fingerprintArtifact(options.artifact)).artifactHash
+    : pending?.artifactHash ?? null;
   const binding = { network, programId: program.toBase58(), authority: authority.toBase58(),
     signer: signer.publicKey.toBase58(), artifactHash };
   if (pending && (pending.network !== network || pending.programId !== binding.programId

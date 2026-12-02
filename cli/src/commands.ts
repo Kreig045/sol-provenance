@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { anchorPendingBundle, hashArtifact, type NetworkOptions, verifyNetworkReceipt } from './anchor.js';
+import { anchorPendingBundle, fingerprintArtifact, type NetworkOptions, verifyNetworkReceipt } from './anchor.js';
 import { countAddedGitLines, gitCommitDigest, resolveCommit } from './git.js';
 import { generateKey, selectKey, signPayload } from './keys.js';
 import { assertBundle, buildBundle, validateLedger, verifyProof } from './merkle.js';
@@ -134,7 +134,7 @@ export async function verify(
   if (!entry) throw new Error(`No Merkle proof for Git commit ${commit}`);
   verifyProof(record, entry.proof, batch.merkleRoot);
 
-  if (options.artifact && (!receipt?.artifactHash || await hashArtifact(options.artifact) !== receipt.artifactHash)) {
+  if (options.artifact && (!receipt?.artifactHash || (await fingerprintArtifact(options.artifact)).artifactHash !== receipt.artifactHash)) {
     throw new Error('The artifact hash does not match the release receipt');
   }
   if (options.network) {
