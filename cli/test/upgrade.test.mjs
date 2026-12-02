@@ -7,7 +7,7 @@ import test from 'node:test';
 import { releaseAddress } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
-import { LOADER_V3, readProgramDeployment } from '../dist/loader.js';
+import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
 import { expectedExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
 
 const publicKey = '11111111111111111111111111111111';
@@ -142,4 +142,27 @@ test('distinguishes a release awaiting approval, a current approval and a stale 
   assert.equal((await read()).state, 'used');
   approvalData[8] ^= 1;
   await assert.rejects(read(), /approval does not match the on-chain release/);
+});
+
+function bufferAccount(code, authority) {
+  const header = Buffer.alloc(37);
+  header.writeUInt32LE(1);
+  if (authority) {
+    header[4] = 1;
+    authority.toBuffer().copy(header, 5);
+  }
+  return account(LOADER_V3, Buffer.concat([header, code]));
+}
+
+test('checks the loader-v3 owner and state before using a buffer', async () => {
+  const buffer = Keypair.generate().publicKey;
+  const authority = Keypair.generate().publicKey;
+  const value = bufferAccount(Buffer.from('abc'), authority);
+  const rpc = { getAccountInfo: async () => value };
+  assert((await readUpgradeBuffer(rpc, buffer)).authority.equals(authority));
+  value.owner = PublicKey.default;
+  await assert.rejects(readUpgradeBuffer(rpc, buffer), /Invalid loader-v3 Buffer account/);
+  value.owner = LOADER_V3;
+  value.data[0] = 3;
+  await assert.rejects(readUpgradeBuffer(rpc, buffer), /Invalid loader-v3 Buffer account/);
 });
