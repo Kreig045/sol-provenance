@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { Keypair } from '@solana/web3.js';
+import { Keypair, PublicKey } from '@solana/web3.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { signReleaseManifest } from '../dist/keys.js';
+import { LOADER_V3, readProgramDeployment } from '../dist/loader.js';
 import { expectedExecutable, inspectionOptionsSchema, readUpgradeManifest } from '../dist/upgrade.js';
 
 const publicKey = '11111111111111111111111111111111';
@@ -48,4 +49,47 @@ test('uses a trusted manifest or approval as the expected executable', (context)
   assert.deepEqual(expectedExecutable(verified, fingerprint), fingerprint);
   assert.throws(() => readUpgradeManifest(path, Keypair.generate().publicKey), /signer is not trusted/);
   assert.throws(() => expectedExecutable(verified, { ...fingerprint, artifactBytes: 4 }), /approval disagree/);
+});
+
+function account(owner, data, executable = false) {
+  return { owner, data, executable, lamports: 1, rentEpoch: 0 };
+}
+
+function deployedProgram(program, authority, slot = 25) {
+  const [programData] = PublicKey.findProgramAddressSync([program.toBuffer()], LOADER_V3);
+  const programAccount = Buffer.alloc(36);
+  programAccount.writeUInt32LE(2);
+  programData.toBuffer().copy(programAccount, 4);
+  const data = Buffer.alloc(45);
+  data.writeUInt32LE(3);
+  data.writeBigUInt64LE(BigInt(slot), 4);
+  if (authority) {
+    data[12] = 1;
+    authority.toBuffer().copy(data, 13);
+  }
+  return {
+    programData,
+    accounts: new Map([
+      [program.toBase58(), account(LOADER_V3, programAccount, true)],
+      [programData.toBase58(), account(LOADER_V3, data)],
+    ]),
+  };
+}
+
+test('reads the canonical ProgramData and validates its link to the program', async () => {
+  const program = Keypair.generate().publicKey;
+  const upgradeAuthority = Keypair.generate().publicKey;
+  const { programData, accounts } = deployedProgram(program, upgradeAuthority);
+  const rpc = { getMultipleAccountsInfo: async (keys) => keys.map((key) => accounts.get(key.toBase58()) ?? null) };
+  assert.deepEqual(await readProgramDeployment(rpc, program), { programData, slot: 25, upgradeAuthority });
+
+  const programAccount = accounts.get(program.toBase58());
+  programAccount.data[4] ^= 1;
+  await assert.rejects(readProgramDeployment(rpc, program), /Invalid loader-v3 Program account/);
+  programAccount.data[4] ^= 1;
+  const data = accounts.get(programData.toBase58());
+  data.data[0] = 0;
+  await assert.rejects(readProgramDeployment(rpc, program), /Invalid loader-v3 ProgramData account/);
+  accounts.delete(programData.toBase58());
+  assert.equal(await readProgramDeployment(rpc, program), undefined);
 });
