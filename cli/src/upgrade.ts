@@ -1,7 +1,7 @@
 import { type Connection, PublicKey, SystemProgram } from '@solana/web3.js';
 import { z } from 'zod';
 import { connect, readRelease, releaseAddress } from './chain.js';
-import { readIdlInput } from './idl.js';
+import { readIdlInput, reviewIdl } from './idl.js';
 import { verifyReleaseSignature } from './keys.js';
 import { type ProgramDeployment, readProgramDeployment, readUpgradeBuffer } from './loader.js';
 import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, sha256, signedReleaseSchema, slotSchema } from './model.js';
@@ -147,9 +147,6 @@ export async function inspectUpgrade(options: InspectionOptions) {
     expected: expected ?? null,
     actual: actual ?? null,
     comparison: compareExecutable(expected, actual),
-    idl: {
-      currentSupplied: readIdlInput(options.currentIdl) !== undefined,
-      proposedSupplied: readIdlInput(options.proposedIdl) !== undefined,
-    },
+    idl: reviewIdl(readIdlInput(options.currentIdl), readIdlInput(options.proposedIdl), program.toBase58()),
   };
 }
