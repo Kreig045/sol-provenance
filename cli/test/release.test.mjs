@@ -8,7 +8,7 @@ import nacl from 'tweetnacl';
 import { fingerprintArtifact } from '../dist/anchor.js';
 import { signReleaseManifest, verifyReleaseSignature } from '../dist/keys.js';
 import { assertBundle, validateLedger } from '../dist/merkle.js';
-import { canonicalJson, receiptSchema, releaseManifestSchema } from '../dist/model.js';
+import { canonicalJson, disclosureSchema, receiptSchema, releaseManifestSchema } from '../dist/model.js';
 import { verifyReleaseArtifact, verifyReleaseReceipt } from '../dist/release.js';
 
 const fixturePath = new URL('../../docs/english/devnet-upgrade.json', import.meta.url);
@@ -22,6 +22,13 @@ test('verifies the published Devnet v1 release fixture', () => {
   assert.equal(bundle.version, 1);
   assertBundle(bundle, bundle.repoId, ledger);
   assert.equal(receipt.artifactHash, fixture.upgraded.installedSha256);
+});
+
+test('requires a 32-byte salt for a version 2 disclosure', () => {
+  const disclosure = { version: 2, record: fixture.attestation, salt: 'ab'.repeat(32), proof: [] };
+  assert.deepEqual(disclosureSchema.parse(disclosure), disclosure);
+  assert.throws(() => disclosureSchema.parse({ ...disclosure, version: 1 }));
+  assert.throws(() => disclosureSchema.parse({ ...disclosure, salt: 'ab'.repeat(31) }));
 });
 
 const manifest = {

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 export const FORMAT_VERSION = 1;
+export const SALTED_BUNDLE_VERSION = 2;
 export const HASH_BYTES = 32;
 export const MAX_BASIS_POINTS = 10_000;
 export const MAX_COMMITS = 0xffff_ffff;
@@ -62,14 +63,26 @@ export const recordSchema = z.strictObject({
 });
 
 const proofStepSchema = z.strictObject({ side: z.enum(['left', 'right']), hash: hashSchema });
-export const bundleSchema = z.strictObject({
-  version: versionSchema,
+const bundleFields = {
   repoId: repoIdSchema,
   merkleRoot: hashSchema,
   commitCount: commitCountSchema,
   aiBps: aiBpsSchema,
+};
+export const bundleSchema = z.strictObject({
+  version: versionSchema,
+  ...bundleFields,
   entries: z.array(z.strictObject({ record: recordSchema, proof: z.array(proofStepSchema) })).min(1),
 });
+
+const saltedRecordSchema = z.strictObject({ record: recordSchema, salt: hashSchema });
+const saltedEntrySchema = saltedRecordSchema.extend({ proof: z.array(proofStepSchema) });
+export const saltedBundleSchema = z.strictObject({
+  version: z.literal(SALTED_BUNDLE_VERSION),
+  ...bundleFields,
+  entries: z.array(saltedEntrySchema).min(1),
+});
+export const disclosureSchema = saltedEntrySchema.extend({ version: z.literal(SALTED_BUNDLE_VERSION) });
 
 export const releaseManifestSchema = z.strictObject({
   version: z.literal(1),
@@ -118,6 +131,9 @@ export type Payload = z.infer<typeof payloadSchema>;
 export type SignedRecord = z.infer<typeof recordSchema>;
 export type ProofStep = z.infer<typeof proofStepSchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
+export type SaltedRecord = z.infer<typeof saltedRecordSchema>;
+export type SaltedBundle = z.infer<typeof saltedBundleSchema>;
+export type Disclosure = z.infer<typeof disclosureSchema>;
 export type ReleaseManifest = z.infer<typeof releaseManifestSchema>;
 export type SignedRelease = z.infer<typeof signedReleaseSchema>;
 export type Network = z.infer<typeof networkSchema>;
