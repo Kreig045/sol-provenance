@@ -9,7 +9,7 @@ import { releaseAddress } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
-import { expectedExecutable, fingerprintExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
+import { compareExecutable, expectedExecutable, fingerprintExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
 
 const publicKey = '11111111111111111111111111111111';
 const target = { network: 'localnet', program: publicKey, buffer: publicKey };
@@ -185,4 +185,14 @@ test('includes trailing zero bytes in the executable hash and length', () => {
   assert.equal(actual.artifactBytes, 4);
   assert.equal(actual.artifactHash, createHash('sha256').update(code).digest('hex'));
   assert.notEqual(actual.artifactHash, fingerprintExecutable(code.subarray(0, 2)).artifactHash);
+});
+
+test('compares executable hash and length independently', () => {
+  const expected = { artifactHash: 'ab'.repeat(32), artifactBytes: 24 };
+  assert.deepEqual(compareExecutable(expected, expected), { status: 'match', hashMatches: true, lengthMatches: true });
+  assert.deepEqual(compareExecutable(expected, { ...expected, artifactHash: 'cd'.repeat(32) }),
+    { status: 'mismatch', hashMatches: false, lengthMatches: true });
+  assert.deepEqual(compareExecutable(expected, { ...expected, artifactBytes: 25 }),
+    { status: 'mismatch', hashMatches: true, lengthMatches: false });
+  assert.deepEqual(compareExecutable(expected), { status: 'unavailable', missing: 'buffer' });
 });

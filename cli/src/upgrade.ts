@@ -92,3 +92,12 @@ export async function readUpgradeApproval(
 export function fingerprintExecutable(executable: Buffer): ExecutableFingerprint {
   return { artifactHash: sha256(executable).toString('hex'), artifactBytes: executable.length };
 }
+
+export function compareExecutable(expected?: ExecutableFingerprint, actual?: ExecutableFingerprint) {
+  if (!expected || !actual) {
+    return { status: 'unavailable' as const, missing: !expected ? 'expected-executable' : 'buffer' };
+  }
+  const hashMatches = expected.artifactHash === actual.artifactHash;
+  const lengthMatches = expected.artifactBytes === actual.artifactBytes;
+  return { status: hashMatches && lengthMatches ? 'match' as const : 'mismatch' as const, hashMatches, lengthMatches };
+}
