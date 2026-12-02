@@ -120,3 +120,19 @@ test('resolves nested Borsh shapes and isolates missing, recursive and non-Borsh
   assert.match(layouts.get('Loop').reason, /Recursive type/);
   assert.match(layouts.get('ZeroCopy').reason, /Unsupported serialization/);
 });
+
+const inspectLayouts = (before, after) => reviewIdl(data(before), data(after), program).layouts;
+
+test('reports added, removed and reordered Borsh fields independently', () => {
+  const before = accountsDocument(['Vault'], [definition('Vault', [
+    field('owner', 'pubkey'), field('removed', 'u8'), field('limit', 'u64'),
+  ])]);
+  const after = accountsDocument(['Vault'], [definition('Vault', [
+    field('limit', 'u64'), field('new', 'bool'), field('owner', 'pubkey'),
+  ])]);
+  assert.deepEqual(inspectLayouts(before, after), [{ account: 'Vault', status: 'compared', changes: [
+    { kind: 'field-removed', path: ['removed'] },
+    { kind: 'field-added', path: ['new'] },
+    { kind: 'field-order', path: [], before: ['owner', 'limit'], after: ['limit', 'owner'] },
+  ] }]);
+});

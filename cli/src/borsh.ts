@@ -89,3 +89,67 @@ export function resolveAccountLayouts(idl: AnchorIdl): Map<string, AccountLayout
     }
   }));
 }
+
+interface LayoutChange {
+  kind: 'field-added' | 'field-removed' | 'field-order';
+  path: string[];
+  before?: string[];
+  after?: string[];
+}
+
+function compareMemberNames(before: { name: string }[], after: { name: string }[], path: string[], changes: LayoutChange[]) {
+  const beforeNames = before.map(({ name }) => name);
+  const afterNames = after.map(({ name }) => name);
+  const oldNames = new Set(beforeNames);
+  const newNames = new Set(afterNames);
+  for (const name of beforeNames) {
+    if (!newNames.has(name)) changes.push({ kind: 'field-removed', path: [...path, name] });
+  }
+  for (const name of afterNames) {
+    if (!oldNames.has(name)) changes.push({ kind: 'field-added', path: [...path, name] });
+  }
+  const previousOrder = beforeNames.filter((name) => newNames.has(name));
+  const proposedOrder = afterNames.filter((name) => oldNames.has(name));
+  if (previousOrder.some((name, index) => name !== proposedOrder[index])) {
+    changes.push({ kind: 'field-order', path, before: previousOrder, after: proposedOrder });
+  }
+}
+
+function compareFields(before: Field[], after: Field[], path: string[], changes: LayoutChange[]) {
+  compareMemberNames(before, after, path, changes);
+  const previous = new Map(before.map((field) => [field.name, field.layout]));
+  for (const field of after) {
+    const layout = previous.get(field.name);
+    if (layout) compareLayout(layout, field.layout, [...path, field.name], changes);
+  }
+}
+
+function compareLayout(before: Layout, after: Layout, path: string[], changes: LayoutChange[]) {
+  if (before.kind === 'struct' && after.kind === 'struct') {
+    compareFields(before.fields, after.fields, path, changes);
+  }
+  if ('item' in before && 'item' in after && before.kind === after.kind) {
+    compareLayout(before.item, after.item, [...path, 'item'], changes);
+  }
+}
+
+export function compareAccountLayouts(before: AnchorIdl, after: AnchorIdl) {
+  const current = resolveAccountLayouts(before);
+  const proposed = resolveAccountLayouts(after);
+  const accounts = [...new Set([...current.keys(), ...proposed.keys()])].sort();
+  return accounts.map((account) => {
+    const previous = current.get(account);
+    const next = proposed.get(account);
+    if (!previous || !next) return { account, status: previous ? 'removed' : 'added' };
+    if (previous.status === 'unavailable' || next.status === 'unavailable') {
+      return {
+        account, status: 'unavailable',
+        current: previous.status === 'unavailable' ? previous.reason : null,
+        proposed: next.status === 'unavailable' ? next.reason : null,
+      };
+    }
+    const changes: LayoutChange[] = [];
+    compareLayout(previous.layout, next.layout, [], changes);
+    return { account, status: 'compared', changes };
+  });
+}

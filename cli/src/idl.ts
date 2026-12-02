@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { compareAccountLayouts } from './borsh.js';
 import { type AnchorIdl, idlSchema, type InstructionAccount } from './idl-model.js';
 import { canonicalJson, sha256 } from './model.js';
 
@@ -82,6 +83,9 @@ export function reviewIdl(
     current: summarize(before),
     proposed: summarize(after),
     ...(before.status === 'available' && after.status === 'available'
-      ? { instructions: compareInstructions(before.document, after.document) } : {}),
+      ? {
+        instructions: compareInstructions(before.document, after.document),
+        layouts: compareAccountLayouts(before.document, after.document),
+      } : {}),
   };
 }
