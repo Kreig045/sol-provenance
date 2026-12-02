@@ -5,8 +5,7 @@ import {
 import { resolve } from 'node:path';
 import type { z } from 'zod';
 import {
-  type Bundle, bundleSchema, canonicalJson, pendingAnchorSchema, receiptSchema, recordSchema,
-  type SaltedBundle, settingsSchema,
+  type Bundle, bundleSchema, canonicalJson, pendingAnchorSchema, receiptSchema, recordSchema, settingsSchema,
 } from './model.js';
 
 export const SETTINGS_FILE = 'config.json';
@@ -118,7 +117,7 @@ export function readPendingBundle(store: string) {
   return readJson(resolve(store, PENDING_BUNDLE_FILE), bundleSchema);
 }
 
-export function savePendingBundle(store: string, bundle: Bundle | SaltedBundle): void {
+export function savePendingBundle(store: string, bundle: Bundle): void {
   replaceJson(resolve(store, PENDING_BUNDLE_FILE), bundle);
 }
 

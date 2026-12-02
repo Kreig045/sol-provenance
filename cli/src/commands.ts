@@ -2,10 +2,10 @@ import { resolve } from 'node:path';
 import { anchorPendingBundle, fingerprintArtifact, type NetworkOptions, verifyNetworkReceipt } from './anchor.js';
 import { countAddedGitLines, gitCommitDigest, resolveCommit } from './git.js';
 import { generateKey, selectKey, signPayload, signReleaseManifest, verifyReleaseSignature } from './keys.js';
-import { assertBundle, buildBundle, validateLedger, verifyProof } from './merkle.js';
+import { assertBundle, buildBundle, buildSaltedBundle, saltRecords, validateLedger, verifyProof } from './merkle.js';
 import {
-  type AuthorType, canonicalJson, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema, settingsSchema,
-  type SignedRecord, signedReleaseSchema,
+  type AuthorType, type Bundle, canonicalJson, FORMAT_VERSION, type KeyRole, payloadSchema, receiptSchema,
+  SALTED_BUNDLE_VERSION, settingsSchema, type SignedRecord, signedReleaseSchema,
 } from './model.js';
 import { resolveReleaseCommit, verifyReleaseArtifact, verifyReleaseReceipt } from './release.js';
 import {
@@ -86,7 +86,7 @@ function readValidatedReleases(store: string, repoId: string, ledger: Map<string
   return { releases, anchoredCommits };
 }
 
-export async function bundle(repoRoot: string) {
+export async function bundle(repoRoot: string, requestedVersion?: Bundle['version']) {
   const store = storePath(repoRoot);
   const { repoId } = readSettings(store);
   return withWriteLock(store, () => {
@@ -96,12 +96,18 @@ export async function bundle(repoRoot: string) {
     const records = [...ledger.values()].filter((record) => !anchoredCommits.has(record.payload.commit));
     if (!records.length) throw new Error('No new signed commits to bundle');
     const pending = readPendingBundle(store);
-    const reuse = pending?.entries.length === records.length && pending.entries.every(({ record }) =>
+    const version = requestedVersion ?? pending?.version ?? FORMAT_VERSION;
+    const reuse = pending?.version === version && pending.entries.length === records.length && pending.entries.every(({ record }) =>
       !anchoredCommits.has(record.payload.commit)
       && canonicalJson(ledger.get(record.payload.commit) ?? null) === canonicalJson(record));
-    const batch = reuse ? pending : buildBundle(repoId, records);
-    if (reuse) assertBundle(batch, repoId, ledger);
-    else savePendingBundle(store, batch);
+    if (reuse) {
+      assertBundle(pending, repoId, ledger);
+      return { repoId, merkleRoot: pending.merkleRoot, commitCount: pending.commitCount, aiBps: pending.aiBps };
+    }
+    const batch = version === SALTED_BUNDLE_VERSION
+      ? buildSaltedBundle(repoId, saltRecords(records))
+      : buildBundle(repoId, records);
+    savePendingBundle(store, batch);
     return { repoId, merkleRoot: batch.merkleRoot, commitCount: batch.commitCount, aiBps: batch.aiBps };
   });
 }
@@ -177,7 +183,8 @@ export async function verify(
   if (!receipt) assertBundle(batch, repoId, ledger);
   const entry = batch.entries.find((candidate) => candidate.record.payload.commit === commit);
   if (!entry) throw new Error(`No Merkle proof for Git commit ${commit}`);
-  verifyProof(record, entry.proof, batch.merkleRoot);
+  const salt = 'salt' in entry && typeof entry.salt === 'string' ? entry.salt : undefined;
+  verifyProof(record, entry.proof, batch.merkleRoot, salt);
 
   if (options.artifact && (!receipt?.artifactHash || (await fingerprintArtifact(options.artifact)).artifactHash !== receipt.artifactHash)) {
     throw new Error('The artifact hash does not match the release receipt');

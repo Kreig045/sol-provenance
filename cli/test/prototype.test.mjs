@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gitCommitDigest } from '../dist/git.js';
 import { loadKeypair } from '../dist/keys.js';
-import { saltRecords } from '../dist/merkle.js';
+import { buildSaltedBundle, saltRecords } from '../dist/merkle.js';
 import { saltedBundleSchema } from '../dist/model.js';
 import { resolveReleaseCommit } from '../dist/release.js';
 import { PENDING_BUNDLE_FILE, readJson, savePendingBundle } from '../dist/store.js';
@@ -125,6 +125,21 @@ test('signs five commits offline, builds deterministic proofs, and rejects one a
   fixture.expectFail(/Invalid Ed25519 signature/, 'verify', '--commit', commits[0]);
 });
 
+test('builds version 2 proofs from persisted salts and reuses the pending root', (context) => {
+  const fixture = project(context);
+  const { commits, bundle } = prepareBundle(fixture);
+  const pendingPath = join(fixture.repo, '.provenance', PENDING_BUNDLE_FILE);
+  const salted = fixture.pvs('bundle', '--proof-version', '2');
+  const pending = readJson(pendingPath, saltedBundleSchema);
+
+  assert.notEqual(salted.merkleRoot, bundle.merkleRoot);
+  assert.equal(new Set(pending.entries.map(({ salt }) => salt)).size, commits.length);
+  assert.equal(fixture.pvs('bundle').merkleRoot, salted.merkleRoot);
+  for (const commit of commits) {
+    assert.equal(fixture.pvs('verify', '--commit', commit).merkleProofVerified, true);
+  }
+});
+
 test('requires the release source to be a Git commit in the bundle', (context) => {
   const { repo, git } = project(context);
   git('commit', '--quiet', '--allow-empty', '-m', 'Release source');
@@ -151,10 +166,7 @@ test('keeps per-record salts in the private pending bundle', (context) => {
   assert.notEqual(saltRecords(records)[0].salt, salted[0].salt);
 
   const store = join(repo, '.provenance');
-  const pending = {
-    ...bundle, version: 2,
-    entries: salted.map((entry, index) => ({ ...entry, proof: bundle.entries[index].proof })),
-  };
+  const pending = buildSaltedBundle(bundle.repoId, salted);
   savePendingBundle(store, pending);
   assert.deepEqual(readJson(join(store, PENDING_BUNDLE_FILE), saltedBundleSchema), pending);
 });

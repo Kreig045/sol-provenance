@@ -2,12 +2,12 @@
 import { parseArgs } from 'node:util';
 import { anchor, bundle, initialize, keygen, sign, signRelease, verify, verifyRelease } from './commands.js';
 import { findGitRoot } from './git.js';
-import { addressSchema, authorSchema, countSchema, keyRoleSchema, networkSchema, repoIdSchema, signerNameSchema } from './model.js';
+import { addressSchema, authorSchema, bundleVersionSchema, countSchema, keyRoleSchema, networkSchema, repoIdSchema, signerNameSchema } from './model.js';
 
 const USAGE = `pvs init --repo-id <name>
 pvs keygen --role <human|agent> --name <label>
 pvs sign --commit <hash> --author-type <human|ai> [--key <name>] [--model <id>] [--ai-lines <n> --human-lines <n>]
-pvs bundle
+pvs bundle [--proof-version <1|2>]
 pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--program-id <pubkey>] [--authority <pubkey>] [--rpc-url <url>] [--artifact <path>]
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
 pvs sign-release --commit <hash> --artifact <path> [--key <name>]
@@ -16,7 +16,7 @@ const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
   sign: ['commit', 'author-type', 'key', 'model', 'ai-lines', 'human-lines'],
-  bundle: [], anchor: ['repo-id', 'payer', 'artifact', ...networkArguments],
+  bundle: ['proof-version'], anchor: ['repo-id', 'payer', 'artifact', ...networkArguments],
   verify: ['commit', 'artifact', ...networkArguments],
   'sign-release': ['commit', 'artifact', 'key'],
   'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
@@ -66,7 +66,7 @@ async function run(command: string, args: string[]) {
         aiLines: asCount(read('ai-lines')), humanLines: asCount(read('human-lines')),
       });
     case 'bundle':
-      return bundle(repoRoot);
+      return bundle(repoRoot, bundleVersionSchema.optional().parse(read('proof-version')));
     case 'sign-release':
       return signRelease(repoRoot, {
         commit: requireValue('commit'), artifact: requireValue('artifact'),

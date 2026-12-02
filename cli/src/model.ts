@@ -69,7 +69,7 @@ const bundleFields = {
   commitCount: commitCountSchema,
   aiBps: aiBpsSchema,
 };
-export const bundleSchema = z.strictObject({
+const legacyBundleSchema = z.strictObject({
   version: versionSchema,
   ...bundleFields,
   entries: z.array(z.strictObject({ record: recordSchema, proof: z.array(proofStepSchema) })).min(1),
@@ -83,6 +83,9 @@ export const saltedBundleSchema = z.strictObject({
   entries: z.array(saltedEntrySchema).min(1),
 });
 export const disclosureSchema = saltedEntrySchema.extend({ version: z.literal(SALTED_BUNDLE_VERSION) });
+export const bundleSchema = z.discriminatedUnion('version', [legacyBundleSchema, saltedBundleSchema]);
+export const bundleVersionSchema = z.enum(['1', '2'])
+  .transform((version) => version === '1' ? FORMAT_VERSION : SALTED_BUNDLE_VERSION);
 
 export const releaseManifestSchema = z.strictObject({
   version: z.literal(1),
@@ -131,6 +134,7 @@ export type Payload = z.infer<typeof payloadSchema>;
 export type SignedRecord = z.infer<typeof recordSchema>;
 export type ProofStep = z.infer<typeof proofStepSchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
+export type LegacyBundle = z.infer<typeof legacyBundleSchema>;
 export type SaltedRecord = z.infer<typeof saltedRecordSchema>;
 export type SaltedBundle = z.infer<typeof saltedBundleSchema>;
 export type Disclosure = z.infer<typeof disclosureSchema>;
