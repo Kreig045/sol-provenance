@@ -166,3 +166,14 @@ test('checks the loader-v3 owner and state before using a buffer', async () => {
   value.data[0] = 3;
   await assert.rejects(readUpgradeBuffer(rpc, buffer), /Invalid loader-v3 Buffer account/);
 });
+
+test('separates exactly the executable bytes from the loader-v3 buffer header', async () => {
+  const buffer = Keypair.generate().publicKey;
+  const code = Buffer.from([9, 8, 0, 0]);
+  for (const authority of [Keypair.generate().publicKey, null]) {
+    const rpc = { getAccountInfo: async () => bufferAccount(code, authority) };
+    const result = await readUpgradeBuffer(rpc, buffer);
+    assert.deepEqual(result.executable, code);
+    assert.deepEqual(result.authority, authority);
+  }
+});

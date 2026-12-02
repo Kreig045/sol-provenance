@@ -43,5 +43,5 @@ export async function readUpgradeBuffer(connection: Pick<Connection, 'getAccount
     || buffer.data.readUInt32LE(0) !== 1) {
     throw new Error('Invalid loader-v3 Buffer account');
   }
-  return { authority: authority(buffer.data, 4), data: buffer.data };
+  return { authority: authority(buffer.data, 4), executable: buffer.data.subarray(BUFFER_HEADER_BYTES) };
 }
