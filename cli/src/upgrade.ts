@@ -88,3 +88,7 @@ export async function readUpgradeApproval(
   }
   return { state, ...evidence, deploymentSlot, executable: { artifactHash, artifactBytes } };
 }
+
+export function fingerprintExecutable(executable: Buffer): ExecutableFingerprint {
+  return { artifactHash: sha256(executable).toString('hex'), artifactBytes: executable.length };
+}

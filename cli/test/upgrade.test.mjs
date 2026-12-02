@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import { releaseAddress } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
-import { expectedExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
+import { expectedExecutable, fingerprintExecutable, inspectionOptionsSchema, readUpgradeApproval, readUpgradeManifest } from '../dist/upgrade.js';
 
 const publicKey = '11111111111111111111111111111111';
 const target = { network: 'localnet', program: publicKey, buffer: publicKey };
@@ -176,4 +177,12 @@ test('separates exactly the executable bytes from the loader-v3 buffer header', 
     assert.deepEqual(result.executable, code);
     assert.deepEqual(result.authority, authority);
   }
+});
+
+test('includes trailing zero bytes in the executable hash and length', () => {
+  const code = Buffer.from([9, 8, 0, 0]);
+  const actual = fingerprintExecutable(code);
+  assert.equal(actual.artifactBytes, 4);
+  assert.equal(actual.artifactHash, createHash('sha256').update(code).digest('hex'));
+  assert.notEqual(actual.artifactHash, fingerprintExecutable(code.subarray(0, 2)).artifactHash);
 });
