@@ -4,7 +4,10 @@ import {
 } from 'node:fs';
 import { resolve } from 'node:path';
 import type { z } from 'zod';
-import { bundleSchema, canonicalJson, pendingAnchorSchema, receiptSchema, recordSchema, settingsSchema } from './model.js';
+import {
+  type Bundle, bundleSchema, canonicalJson, pendingAnchorSchema, receiptSchema, recordSchema,
+  type SaltedBundle, settingsSchema,
+} from './model.js';
 
 export const SETTINGS_FILE = 'config.json';
 export const LEDGER_FILE = 'ledger.jsonl';
@@ -113,6 +116,10 @@ export function readLedger(store: string) {
 
 export function readPendingBundle(store: string) {
   return readJson(resolve(store, PENDING_BUNDLE_FILE), bundleSchema);
+}
+
+export function savePendingBundle(store: string, bundle: Bundle | SaltedBundle): void {
+  replaceJson(resolve(store, PENDING_BUNDLE_FILE), bundle);
 }
 
 export function readPendingAnchor(store: string) {

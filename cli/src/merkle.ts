@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { assertSignedRecord } from './keys.js';
 import {
-  type Bundle, canonicalJson, FORMAT_VERSION, MAX_BASIS_POINTS, MAX_COMMITS,
-  type ProofStep, sha256, type SignedRecord,
+  type Bundle, canonicalJson, FORMAT_VERSION, HASH_BYTES, MAX_BASIS_POINTS, MAX_COMMITS,
+  type ProofStep, type SaltedRecord, sha256, type SignedRecord,
 } from './model.js';
 
 const LEAF_DOMAIN = Buffer.from([0]);
@@ -13,6 +14,10 @@ function hashRecord(record: SignedRecord): Buffer {
 
 function hashPair(left: Buffer, right: Buffer): Buffer {
   return sha256(NODE_DOMAIN, left, right);
+}
+
+export function saltRecords(records: SignedRecord[]): SaltedRecord[] {
+  return records.map((record) => ({ record, salt: randomBytes(HASH_BYTES).toString('hex') }));
 }
 
 export function validateLedger(repoId: string, records: SignedRecord[]): Map<string, SignedRecord> {

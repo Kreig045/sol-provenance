@@ -8,7 +8,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gitCommitDigest } from '../dist/git.js';
 import { loadKeypair } from '../dist/keys.js';
+import { saltRecords } from '../dist/merkle.js';
+import { saltedBundleSchema } from '../dist/model.js';
 import { resolveReleaseCommit } from '../dist/release.js';
+import { PENDING_BUNDLE_FILE, readJson, savePendingBundle } from '../dist/store.js';
 
 const binary = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 const rpcUrl = process.env.PVS_TEST_RPC;
@@ -132,6 +135,24 @@ test('requires the release source to be a Git commit in the bundle', (context) =
   assert.throws(() => resolveReleaseCommit(repo, '0'.repeat(commit.length), bundle), /missing or ambiguous/);
   payload.commitDigest = '0'.repeat(64);
   assert.throws(() => resolveReleaseCommit(repo, commit, bundle), /does not match the signed Git commit digest/);
+});
+
+test('keeps per-record salts in the private pending bundle', (context) => {
+  const { repo, pvs } = project(context);
+  const fixture = JSON.parse(readFileSync(new URL('../../docs/english/devnet-upgrade.json', import.meta.url), 'utf8'));
+  const { bundle } = fixture.release;
+  pvs('init', '--repo-id', bundle.repoId);
+  const records = bundle.entries.map(({ record }) => record);
+  const salted = saltRecords(records);
+  assert.notEqual(saltRecords(records)[0].salt, salted[0].salt);
+
+  const store = join(repo, '.provenance');
+  const pending = {
+    ...bundle, version: 2,
+    entries: salted.map((entry, index) => ({ ...entry, proof: bundle.entries[index].proof })),
+  };
+  savePendingBundle(store, pending);
+  assert.deepEqual(readJson(join(store, PENDING_BUNDLE_FILE), saltedBundleSchema), pending);
 });
 
 test('signs and verifies a release via pvs and rejects altered evidence', (context) => {

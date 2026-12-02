@@ -9,8 +9,8 @@ import {
 } from './model.js';
 import { resolveReleaseCommit, verifyReleaseArtifact, verifyReleaseReceipt } from './release.js';
 import {
-  initializeStore, LEDGER_FILE, PENDING_BUNDLE_FILE, readJson, readLedger, readPendingAnchor, readPendingBundle,
-  readReleases, readSettings, replaceJson, replaceText, SETTINGS_FILE, storePath, withWriteLock,
+  initializeStore, LEDGER_FILE, readJson, readLedger, readPendingAnchor, readPendingBundle,
+  readReleases, readSettings, replaceJson, replaceText, savePendingBundle, SETTINGS_FILE, storePath, withWriteLock,
 } from './store.js';
 
 export async function initialize(repoRoot: string, repoId: string) {
@@ -96,7 +96,7 @@ export async function bundle(repoRoot: string) {
     const records = [...ledger.values()].filter((record) => !anchoredCommits.has(record.payload.commit));
     if (!records.length) throw new Error('No new signed commits to bundle');
     const batch = buildBundle(repoId, records);
-    replaceJson(resolve(store, PENDING_BUNDLE_FILE), batch);
+    savePendingBundle(store, batch);
     return { repoId, merkleRoot: batch.merkleRoot, commitCount: batch.commitCount, aiBps: batch.aiBps };
   });
 }
