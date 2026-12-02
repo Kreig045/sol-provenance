@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,4 +33,15 @@ test('marks missing files, unsupported formats and unrelated programs as unavail
     { status: 'unavailable', reason: 'invalid-format' });
   assert.deepEqual(reviewIdl(valid, data(document([], '2'.repeat(32))), program).proposed,
     { status: 'unavailable', reason: 'program-mismatch' });
+});
+
+test('verifies supplied IDLs against signed digests without normalizing the file bytes', () => {
+  const valid = data(document());
+  const hash = createHash('sha256').update(valid).digest('hex');
+  const checked = reviewIdl(valid, valid, program, { current: hash });
+  assert.deepEqual(checked.current, { status: 'available', hashVerified: true });
+  assert.deepEqual(checked.proposed, { status: 'available', hashVerified: false });
+  const changed = Buffer.concat([valid, Buffer.from([10])]);
+  assert.deepEqual(reviewIdl(valid, changed, program, { proposed: hash }).proposed,
+    { status: 'unavailable', reason: 'hash-mismatch' });
 });

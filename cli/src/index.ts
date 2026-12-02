@@ -13,9 +13,9 @@ pvs disclose --commit <hash>
 pvs verify-disclosure --proof <path> --root <sha256>
 pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--program-id <pubkey>] [--authority <pubkey>] [--rpc-url <url>] [--artifact <path>]
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
-pvs sign-release --commit <hash> --artifact <path> [--key <name>]
+pvs sign-release --commit <hash> --artifact <path> [--key <name>] [--idl <path>]
 pvs verify-release --manifest <path> --signer <pubkey> --artifact <path> [--receipt <path> --network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]]
-pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-idl <path>] [--proposed-idl <path>] [--rpc-url <url>]`;
+pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-manifest <path> --current-signer <pubkey>] [--current-idl <path>] [--proposed-idl <path>] [--rpc-url <url>]`;
 const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
@@ -24,9 +24,9 @@ const commands: Record<string, string[]> = {
   verify: ['commit', 'artifact', ...networkArguments],
   disclose: ['commit'],
   'verify-disclosure': ['proof', 'root'],
-  'sign-release': ['commit', 'artifact', 'key'],
+  'sign-release': ['commit', 'artifact', 'key', 'idl'],
   'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
-  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'current-idl', 'proposed-idl', 'rpc-url'],
+  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'current-manifest', 'current-signer', 'current-idl', 'proposed-idl', 'rpc-url'],
 };
 
 function asCount(value?: string): number | undefined {
@@ -51,8 +51,11 @@ async function run(command: string, args: string[]) {
       manifest: read('manifest'), signer: read('signer'), release: read('release'), guard: read('guard'),
       currentCommit: read('current-commit'), rpcUrl: read('rpc-url'),
       currentIdl: read('current-idl'), proposedIdl: read('proposed-idl'),
+      currentManifest: read('current-manifest'), currentSigner: read('current-signer'),
     }));
-    if (report.comparison.status !== 'match') process.exitCode = 1;
+    const invalidIdl = [report.idl.current, report.idl.proposed].some((input) =>
+      input.status === 'unavailable' && input.reason === 'hash-mismatch');
+    if (report.comparison.status !== 'match' || invalidIdl) process.exitCode = 1;
     return report;
   }
   if (command === 'verify-disclosure') {
@@ -91,7 +94,7 @@ async function run(command: string, args: string[]) {
       return disclose(repoRoot, requireValue('commit'));
     case 'sign-release':
       return signRelease(repoRoot, {
-        commit: requireValue('commit'), artifact: requireValue('artifact'),
+        commit: requireValue('commit'), artifact: requireValue('artifact'), idl: read('idl'),
         key: signerNameSchema.optional().parse(read('key')),
       });
     case 'anchor':

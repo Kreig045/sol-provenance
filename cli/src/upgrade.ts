@@ -28,9 +28,13 @@ export const inspectionOptionsSchema = z.strictObject({
   currentCommit: commitSchema.optional(),
   currentIdl: z.string().min(1).optional(),
   proposedIdl: z.string().min(1).optional(),
+  currentManifest: z.string().min(1).optional(),
+  currentSigner: publicKeySchema.optional(),
 }).refine(({ manifest, signer }) => Boolean(manifest) === Boolean(signer), 'Pass --manifest with --signer')
   .refine(({ release, guard }) => Boolean(release) === Boolean(guard), 'Pass --release with --guard')
-  .refine(({ manifest, release }) => Boolean(manifest || release), 'Pass a signed manifest or an on-chain release');
+  .refine(({ manifest, release }) => Boolean(manifest || release), 'Pass a signed manifest or an on-chain release')
+  .refine(({ currentManifest, currentSigner }) => Boolean(currentManifest) === Boolean(currentSigner),
+    'Pass --current-manifest with --current-signer');
 
 export type InspectionOptions = z.infer<typeof inspectionOptionsSchema>;
 
@@ -115,6 +119,11 @@ export function compareExecutable(expected?: ExecutableFingerprint, actual?: Exe
 export async function inspectUpgrade(options: InspectionOptions) {
   const { network, program, buffer, manifest: manifestPath, signer, release, guard } = options;
   const manifest = manifestPath && signer ? readUpgradeManifest(manifestPath, signer) : undefined;
+  const currentManifest = options.currentManifest && options.currentSigner
+    ? readUpgradeManifest(options.currentManifest, options.currentSigner) : undefined;
+  if (currentManifest && options.currentCommit && currentManifest.commit !== options.currentCommit) {
+    throw new Error('The current commit disagrees with its signed manifest');
+  }
   const connection = await connect(network, options.rpcUrl);
   const [deployment, candidate] = await Promise.all([
     readProgramDeployment(connection, program), readUpgradeBuffer(connection, buffer),
@@ -133,7 +142,7 @@ export async function inspectUpgrade(options: InspectionOptions) {
       programData: deployment?.programData.toBase58() ?? null,
       deploymentSlot: deployment?.slot ?? null,
       upgradeAuthority: deployment?.upgradeAuthority?.toBase58() ?? null,
-      commit: options.currentCommit ?? null,
+      commit: currentManifest?.commit ?? options.currentCommit ?? null,
     },
     proposed: { commit: manifest?.commit ?? null, release: release?.toBase58() ?? null },
     approval: {
@@ -147,6 +156,8 @@ export async function inspectUpgrade(options: InspectionOptions) {
     expected: expected ?? null,
     actual: actual ?? null,
     comparison: compareExecutable(expected, actual),
-    idl: reviewIdl(readIdlInput(options.currentIdl), readIdlInput(options.proposedIdl), program.toBase58()),
+    idl: reviewIdl(readIdlInput(options.currentIdl), readIdlInput(options.proposedIdl), program.toBase58(), {
+      current: currentManifest?.idlHash, proposed: manifest?.idlHash,
+    }),
   };
 }

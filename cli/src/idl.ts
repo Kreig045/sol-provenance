@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { addressSchema } from './model.js';
+import { addressSchema, sha256 } from './model.js';
 
 export function readIdlInput(path?: string): Buffer | undefined {
   if (!path) return undefined;
@@ -62,11 +62,14 @@ const idlSchema = z.object({
 });
 
 export type AnchorIdl = z.infer<typeof idlSchema>;
-type IdlInput = { status: 'available'; document: AnchorIdl }
-  | { status: 'unavailable'; reason: 'missing' | 'invalid-format' | 'program-mismatch' };
+type IdlInput = { status: 'available'; document: AnchorIdl; hashVerified: boolean }
+  | { status: 'unavailable'; reason: 'missing' | 'invalid-format' | 'program-mismatch' | 'hash-mismatch' };
 
-function parseIdl(bytes: Buffer | undefined, program: string): IdlInput {
+function parseIdl(bytes: Buffer | undefined, program: string, expectedHash?: string): IdlInput {
   if (!bytes) return { status: 'unavailable', reason: 'missing' };
+  if (expectedHash !== undefined && sha256(bytes).toString('hex') !== expectedHash) {
+    return { status: 'unavailable', reason: 'hash-mismatch' };
+  }
   let value: unknown;
   try {
     value = JSON.parse(bytes.toString('utf8'));
@@ -76,16 +79,19 @@ function parseIdl(bytes: Buffer | undefined, program: string): IdlInput {
   const result = idlSchema.safeParse(value);
   if (!result.success) return { status: 'unavailable', reason: 'invalid-format' };
   if (result.data.address !== program) return { status: 'unavailable', reason: 'program-mismatch' };
-  return { status: 'available', document: result.data };
+  return { status: 'available', document: result.data, hashVerified: expectedHash !== undefined };
 }
 
 function summarize(input: IdlInput) {
-  return input.status === 'available' ? { status: input.status } : input;
+  return input.status === 'available' ? { status: input.status, hashVerified: input.hashVerified } : input;
 }
 
-export function reviewIdl(current: Buffer | undefined, proposed: Buffer | undefined, program: string) {
-  const before = parseIdl(current, program);
-  const after = parseIdl(proposed, program);
+export function reviewIdl(
+  current: Buffer | undefined, proposed: Buffer | undefined, program: string,
+  hashes: { current?: string; proposed?: string } = {},
+) {
+  const before = parseIdl(current, program, hashes.current);
+  const after = parseIdl(proposed, program, hashes.proposed);
   return {
     status: before.status === 'available' && after.status === 'available' ? 'available' as const : 'unavailable' as const,
     current: summarize(before),

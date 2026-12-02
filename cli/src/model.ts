@@ -94,6 +94,7 @@ export const releaseManifestSchema = z.strictObject({
   merkleRoot: hashSchema,
   artifactHash: hashSchema,
   artifactBytes: countSchema.positive(),
+  idlHash: hashSchema.optional(),
   signer: addressSchema,
 });
 

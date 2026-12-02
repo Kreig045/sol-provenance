@@ -134,7 +134,7 @@ export async function anchor(repoRoot: string, options: NetworkOptions & { payer
   });
 }
 
-export async function signRelease(repoRoot: string, options: { commit: string; artifact: string; key?: string }) {
+export async function signRelease(repoRoot: string, options: { commit: string; artifact: string; key?: string; idl?: string }) {
 
   const store = storePath(repoRoot);
   const { repoId } = readSettings(store);
@@ -149,8 +149,9 @@ export async function signRelease(repoRoot: string, options: { commit: string; a
     throw new Error('The artifact hash does not match the published release');
   }
   const key = selectKey(store, 'human', options.key);
+  const idl = options.idl ? { idlHash: (await fingerprintArtifact(resolve(options.idl))).artifactHash } : {};
   return signReleaseManifest({
-    version: 1, repoId, commit, merkleRoot: batch.merkleRoot, ...artifact, signer: key.publicKey.toBase58(),
+    version: 1, repoId, commit, merkleRoot: batch.merkleRoot, ...artifact, ...idl, signer: key.publicKey.toBase58(),
   }, key);
 }
 
