@@ -32,6 +32,7 @@ export const slotSchema = countSchema;
 const commitCountSchema = countSchema.min(1).max(MAX_COMMITS);
 const aiBpsSchema = countSchema.max(MAX_BASIS_POINTS);
 const versionSchema = z.literal(FORMAT_VERSION);
+const signatureSchema = z.string().regex(/^[a-f0-9]{128}$/);
 
 export const settingsSchema = z.strictObject({ version: versionSchema, repoId: repoIdSchema });
 
@@ -57,7 +58,7 @@ export const payloadSchema = z.strictObject({
 
 export const recordSchema = z.strictObject({
   payload: payloadSchema,
-  signature: z.string().regex(/^[a-f0-9]{128}$/),
+  signature: signatureSchema,
 });
 
 const proofStepSchema = z.strictObject({ side: z.enum(['left', 'right']), hash: hashSchema });
@@ -78,6 +79,11 @@ export const releaseManifestSchema = z.strictObject({
   artifactHash: hashSchema,
   artifactBytes: countSchema.positive(),
   signer: addressSchema,
+});
+
+export const signedReleaseSchema = z.strictObject({
+  manifest: releaseManifestSchema,
+  signature: signatureSchema,
 });
 
 export const anchorTargetSchema = z.strictObject({
@@ -113,6 +119,7 @@ export type SignedRecord = z.infer<typeof recordSchema>;
 export type ProofStep = z.infer<typeof proofStepSchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
 export type ReleaseManifest = z.infer<typeof releaseManifestSchema>;
+export type SignedRelease = z.infer<typeof signedReleaseSchema>;
 export type Network = z.infer<typeof networkSchema>;
 export type PendingAnchor = z.infer<typeof pendingAnchorSchema>;
 export type ReleaseReceipt = z.infer<typeof receiptSchema>;

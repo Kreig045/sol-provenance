@@ -1,11 +1,14 @@
+import { Keypair } from '@solana/web3.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import nacl from 'tweetnacl';
 import { fingerprintArtifact } from '../dist/anchor.js';
+import { signReleaseManifest } from '../dist/keys.js';
 import { assertBundle, validateLedger } from '../dist/merkle.js';
-import { receiptSchema, releaseManifestSchema } from '../dist/model.js';
+import { canonicalJson, receiptSchema, releaseManifestSchema } from '../dist/model.js';
 
 const fixturePath = new URL('../../docs/english/devnet-upgrade.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
@@ -20,20 +23,32 @@ test('verifies the published Devnet v1 release fixture', () => {
   assert.equal(receipt.artifactHash, fixture.upgraded.installedSha256);
 });
 
-test('validates the versioned release manifest', () => {
-  const manifest = {
-    version: 1,
-    repoId: fixture.release.bundle.repoId,
-    commit: fixture.attestation.payload.commit,
-    merkleRoot: fixture.release.bundle.merkleRoot,
-    artifactHash: fixture.release.artifactHash,
-    artifactBytes: fixture.target.executableBytes,
-    signer: fixture.release.signer,
-  };
+const manifest = {
+  version: 1,
+  repoId: fixture.release.bundle.repoId,
+  commit: fixture.attestation.payload.commit,
+  merkleRoot: fixture.release.bundle.merkleRoot,
+  artifactHash: fixture.release.artifactHash,
+  artifactBytes: fixture.target.executableBytes,
+  signer: fixture.release.signer,
+};
 
+test('validates the versioned release manifest', () => {
   assert.deepEqual(releaseManifestSchema.parse(manifest), manifest);
   assert.throws(() => releaseManifestSchema.parse({ ...manifest, version: 2 }));
   assert.throws(() => releaseManifestSchema.parse({ ...manifest, artifactBytes: 0 }));
+});
+
+test('signs the release manifest separately from commit records', () => {
+  const key = Keypair.generate();
+  const payload = { ...manifest, signer: key.publicKey.toBase58() };
+  const signed = signReleaseManifest(payload, key);
+  const signature = Buffer.from(signed.signature, 'hex');
+  const encoded = canonicalJson(payload);
+  assert.deepEqual(signed.manifest, payload);
+  assert(nacl.sign.detached.verify(Buffer.from('sol-provenance:release:v1\0' + encoded), signature, key.publicKey.toBytes()));
+  assert(!nacl.sign.detached.verify(Buffer.from('sol-provenance:commit:v1\0' + encoded), signature, key.publicKey.toBytes()));
+  assert.throws(() => signReleaseManifest(manifest, key), /does not match the signing key/);
 });
 
 test('computes the artifact hash and length across stream chunks', async () => {

@@ -5,6 +5,7 @@ import nacl from 'tweetnacl';
 import { z } from 'zod';
 import {
   canonicalJson, FORMAT_VERSION, type KeyRole, keyMetadataSchema, type Payload, type SignedRecord,
+  releaseManifestSchema, type ReleaseManifest, type SignedRelease,
 } from './model.js';
 import { checkLocalEntry, readJson } from './store.js';
 
@@ -12,6 +13,7 @@ const KEY_DIRECTORY = 'keys';
 const METADATA_SUFFIX = '.public.json';
 const KEYPAIR_SUFFIX = '.keypair.json';
 const SIGNATURE_DOMAIN = 'sol-provenance:commit:v1\0';
+const RELEASE_SIGNATURE_DOMAIN = 'sol-provenance:release:v1\0';
 const keypairSchema = z.array(z.number().int().min(0).max(255)).length(nacl.sign.secretKeyLength);
 
 export function loadKeypair(path: string): Keypair {
@@ -57,19 +59,26 @@ export function selectKey(store: string, role: KeyRole, name?: string): Keypair 
   return key;
 }
 
-function signatureMessage(payload: Payload): Buffer {
-  return Buffer.from(SIGNATURE_DOMAIN + canonicalJson(payload), 'utf8');
+function signatureMessage(domain: string, payload: Payload | ReleaseManifest): Buffer {
+  return Buffer.from(domain + canonicalJson(payload), 'utf8');
 }
 
 export function signPayload(payload: Payload, key: Keypair): SignedRecord {
-  const signature = nacl.sign.detached(signatureMessage(payload), key.secretKey);
+  const signature = nacl.sign.detached(signatureMessage(SIGNATURE_DOMAIN, payload), key.secretKey);
   return { payload, signature: Buffer.from(signature).toString('hex') };
 }
 
 export function assertSignedRecord(record: SignedRecord): void {
   const signer = new PublicKey(record.payload.signer);
   const signature = Buffer.from(record.signature, 'hex');
-  if (!nacl.sign.detached.verify(signatureMessage(record.payload), signature, signer.toBytes())) {
+  if (!nacl.sign.detached.verify(signatureMessage(SIGNATURE_DOMAIN, record.payload), signature, signer.toBytes())) {
     throw new Error(`Invalid Ed25519 signature for commit ${record.payload.commit}`);
   }
+}
+
+export function signReleaseManifest(manifest: ReleaseManifest, key: Keypair): SignedRelease {
+  const validated = releaseManifestSchema.parse(manifest);
+  if (validated.signer !== key.publicKey.toBase58()) throw new Error('The release signer does not match the signing key');
+  const signature = nacl.sign.detached(signatureMessage(RELEASE_SIGNATURE_DOMAIN, validated), key.secretKey);
+  return { manifest: validated, signature: Buffer.from(signature).toString('hex') };
 }
