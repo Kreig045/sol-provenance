@@ -217,8 +217,10 @@ async function assertInstalled(connection, programData, expected) {
   const account = await withRpcRetry(() => connection.getAccountInfo(programData, commitment));
   assert(account?.owner.equals(loader), 'Target ProgramData is missing');
   const code = account.data.subarray(programDataHeaderBytes);
-  assert.equal(digest(code.subarray(0, expected.length)), digest(expected), 'Installed executable differs');
+  const actual = digest(code.subarray(0, expected.length));
+  assert.equal(actual, digest(expected), 'Installed executable differs');
   assert(code.subarray(expected.length).every((byte) => byte === 0), 'ProgramData has unexpected trailing bytes');
+  return actual;
 }
 
 function inspectBuffer(directory, target, release, buffer, evidence) {
@@ -283,15 +285,23 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
   if (options.devnet) console.error(`Rejected upgrade: ${rejected.signature}`);
 
   console.error('Installing the approved binary under the same approval.');
+  const acceptedInspection = inspectBuffer(directory, target, release, approvedBuffer, evidence);
+  assert.equal(acceptedInspection.code, 0, JSON.stringify(acceptedInspection.report));
+  assert.equal(acceptedInspection.report.approval.state, 'approved');
+  assert.equal(acceptedInspection.report.approval.bufferAuthorityMatches, true);
+  assert.deepEqual(acceptedInspection.report.comparison, { status: 'match', hashMatches: true, lengthMatches: true });
+  assert.equal(acceptedInspection.report.policy.status, 'accepted');
   const upgraded = await execute(approvedBuffer);
   assert.equal(upgraded.meta.err, null, upgraded.meta.logMessages?.join('\n'));
-  await assertInstalled(connection, programData, approved);
+  const installedSha256 = await assertInstalled(connection, programData, approved);
+  assert.equal(installedSha256, acceptedInspection.report.expected.artifactHash);
   return {
     network, commit, guard: guard.toBase58(), program: target.toBase58(), release: release.toBase58(),
     anchor: receipt.signature, approval: approval.toBase58(), approvalTransaction: authorization.signature,
-    rejected: rejected.signature, upgraded: upgraded.signature, installedSha256: digest(approved),
+    rejected: rejected.signature, upgraded: upgraded.signature, installedSha256,
     executableBytes: approved.length, upgradeComputeUnits: upgraded.meta.computeUnitsConsumed,
     wrongBufferInspection: rejectedInspection.report.comparison,
+    approvedBufferInspection: acceptedInspection.report.comparison,
   };
 }
 
