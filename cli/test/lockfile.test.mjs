@@ -18,3 +18,13 @@ test('parses Cargo package names, versions and sources from TOML', () => {
   assert.deepEqual(parseLockfile(Buffer.from('version = ')), { status: 'unavailable', reason: 'invalid-format' });
   assert.equal(reviewLockfiles(bytes, bytes).status, 'available');
 });
+
+test('removes identical revisions and reports ambiguous versions without guessing', () => {
+  const current = lockfile([pkg('multi', '1.0.0'), pkg('multi', '2.0.0'), pkg('multi', '3.0.0')]);
+  const proposed = lockfile([pkg('multi', '1.0.0'), pkg('multi', '2.1.0'), pkg('multi', '3.1.0')]);
+  assert.deepEqual(reviewLockfiles(current, proposed).ambiguous, [{
+    name: 'multi', current: [pkg('multi', '2.0.0'), pkg('multi', '3.0.0')],
+    proposed: [pkg('multi', '2.1.0'), pkg('multi', '3.1.0')],
+  }]);
+  assert.equal(parseLockfile(lockfile([pkg('dup', '1.0.0'), pkg('dup', '1.0.0')])).status, 'unavailable');
+});
