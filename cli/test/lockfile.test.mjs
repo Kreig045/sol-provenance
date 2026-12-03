@@ -28,3 +28,13 @@ test('removes identical revisions and reports ambiguous versions without guessin
   }]);
   assert.equal(parseLockfile(lockfile([pkg('dup', '1.0.0'), pkg('dup', '1.0.0')])).status, 'unavailable');
 });
+
+test('reports a crates.io to Git source change alongside an unchanged parallel version', () => {
+  const git = 'git+https://example.invalid/tool?branch=stable#1234567890abcdef';
+  const current = lockfile([pkg('tool', '1.0.0'), pkg('tool', '2.0.0')]);
+  const proposed = lockfile([pkg('tool', '1.0.0'), pkg('tool', '2.0.0', git)]);
+  assert.deepEqual(reviewLockfiles(current, proposed).sourceChanges, [
+    { name: 'tool', current: cratesIo, proposed: git },
+  ]);
+  assert.deepEqual(reviewLockfiles(current, proposed).ambiguous, []);
+});

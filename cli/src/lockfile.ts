@@ -77,6 +77,13 @@ function matchRevisions(current: LockPackage[], proposed: LockPackage[]) {
   return { pairs, ambiguous };
 }
 
+function compareLockfiles(current: LockPackage[], proposed: LockPackage[]) {
+  const { pairs, ambiguous } = matchRevisions(current, proposed);
+  const sourceChanges = pairs.filter(({ before, after }) => before.source !== after.source)
+    .map(({ before, after }) => ({ name: before.name, current: before.source ?? null, proposed: after.source ?? null }));
+  return { ambiguous, sourceChanges };
+}
+
 export function reviewLockfiles(current: Buffer | undefined, proposed: Buffer | undefined) {
   const before = parseLockfile(current);
   const after = parseLockfile(proposed);
@@ -85,6 +92,6 @@ export function reviewLockfiles(current: Buffer | undefined, proposed: Buffer | 
     current: summarize(before),
     proposed: summarize(after),
     ...(before.status === 'available' && after.status === 'available'
-      ? { ambiguous: matchRevisions(before.packages, after.packages).ambiguous } : {}),
+      ? compareLockfiles(before.packages, after.packages) : {}),
   };
 }
