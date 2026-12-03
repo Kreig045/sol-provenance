@@ -72,3 +72,22 @@ export function checkRequiredEvidence(rule: RequiredEvidenceRule, available: Ava
   if (available[rule.evidence] === true) return undefined;
   return { rule: rule.type, evidence: rule.evidence, expected: 'available', actual: 'unavailable' };
 }
+
+type PolicyContext = { signer?: string; comparison: ExecutableComparison; evidence: AvailableEvidence };
+type PolicyFailure = NonNullable<
+  ReturnType<typeof checkTrustedSigner> | ReturnType<typeof checkMatchingExecutable> | ReturnType<typeof checkRequiredEvidence>
+>;
+
+export function evaluatePolicy(policy: ReturnType<typeof parsePolicy>, context: PolicyContext) {
+  const failures: PolicyFailure[] = [];
+  for (const rule of policy.rules) {
+    let failure: PolicyFailure | undefined;
+    switch (rule.type) {
+      case 'trusted-signer': failure = checkTrustedSigner(rule, context.signer); break;
+      case 'matching-executable': failure = checkMatchingExecutable(context.comparison); break;
+      case 'required-evidence': failure = checkRequiredEvidence(rule, context.evidence); break;
+    }
+    if (failure) failures.push(failure);
+  }
+  return { version: policy.version, status: failures.length ? 'rejected' as const : 'accepted' as const, failures };
+}

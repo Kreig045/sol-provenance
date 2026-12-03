@@ -15,7 +15,7 @@ pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--p
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
 pvs sign-release --commit <hash> --artifact <path> [--key <name>] [--idl <path>]
 pvs verify-release --manifest <path> --signer <pubkey> --artifact <path> [--receipt <path> --network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]]
-pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-manifest <path> --current-signer <pubkey>] [--current-idl <path>] [--proposed-idl <path>] [--current-lockfile <path>] [--proposed-lockfile <path>] [--rpc-url <url>]`;
+pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-manifest <path> --current-signer <pubkey>] [--current-idl <path>] [--proposed-idl <path>] [--current-lockfile <path>] [--proposed-lockfile <path>] [--policy <path>] [--rpc-url <url>]`;
 const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
@@ -26,7 +26,7 @@ const commands: Record<string, string[]> = {
   'verify-disclosure': ['proof', 'root'],
   'sign-release': ['commit', 'artifact', 'key', 'idl'],
   'verify-release': ['manifest', 'signer', 'artifact', 'receipt', ...networkArguments],
-  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'current-manifest', 'current-signer', 'current-idl', 'proposed-idl', 'current-lockfile', 'proposed-lockfile', 'rpc-url'],
+  'inspect-upgrade': ['network', 'program', 'buffer', 'manifest', 'signer', 'release', 'guard', 'current-commit', 'current-manifest', 'current-signer', 'current-idl', 'proposed-idl', 'current-lockfile', 'proposed-lockfile', 'policy', 'rpc-url'],
 };
 
 function asCount(value?: string): number | undefined {
@@ -51,12 +51,12 @@ async function run(command: string, args: string[]) {
       manifest: read('manifest'), signer: read('signer'), release: read('release'), guard: read('guard'),
       currentCommit: read('current-commit'), rpcUrl: read('rpc-url'),
       currentIdl: read('current-idl'), proposedIdl: read('proposed-idl'),
-      currentLockfile: read('current-lockfile'), proposedLockfile: read('proposed-lockfile'),
+      currentLockfile: read('current-lockfile'), proposedLockfile: read('proposed-lockfile'), policy: read('policy'),
       currentManifest: read('current-manifest'), currentSigner: read('current-signer'),
     }));
     const invalidIdl = [report.idl.current, report.idl.proposed].some((input) =>
       input.status === 'unavailable' && input.reason === 'hash-mismatch');
-    if (report.comparison.status !== 'match' || invalidIdl) process.exitCode = 1;
+    if (report.comparison.status !== 'match' || invalidIdl || report.policy?.status === 'rejected') process.exitCode = 1;
     return report;
   }
   if (command === 'verify-disclosure') {

@@ -6,6 +6,7 @@ import { verifyReleaseSignature } from './keys.js';
 import { reviewLockfiles } from './lockfile.js';
 import { type ProgramDeployment, readProgramDeployment, readUpgradeBuffer } from './loader.js';
 import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, sha256, signedReleaseSchema, slotSchema } from './model.js';
+import { evaluatePolicy, readPolicy } from './policy.js';
 import { readJson, readReviewInput } from './store.js';
 
 const publicKeySchema = addressSchema.transform((value, context) => {
@@ -31,6 +32,7 @@ export const inspectionOptionsSchema = z.strictObject({
   proposedIdl: z.string().min(1).optional(),
   currentLockfile: z.string().min(1).optional(),
   proposedLockfile: z.string().min(1).optional(),
+  policy: z.string().min(1).optional(),
   currentManifest: z.string().min(1).optional(),
   currentSigner: publicKeySchema.optional(),
 }).refine(({ manifest, signer }) => Boolean(manifest) === Boolean(signer), 'Pass --manifest with --signer')
@@ -127,6 +129,7 @@ export async function inspectUpgrade(options: InspectionOptions) {
   if (currentManifest && options.currentCommit && currentManifest.commit !== options.currentCommit) {
     throw new Error('The current commit disagrees with its signed manifest');
   }
+  const policy = options.policy ? readPolicy(options.policy) : undefined;
   const connection = await connect(network, options.rpcUrl);
   const [deployment, candidate] = await Promise.all([
     readProgramDeployment(connection, program), readUpgradeBuffer(connection, buffer),
@@ -139,6 +142,23 @@ export async function inspectUpgrade(options: InspectionOptions) {
 
   const expected = expectedExecutable(manifest, approval?.executable);
   const actual = candidate && fingerprintExecutable(candidate.executable);
+  const comparison = compareExecutable(expected, actual);
+  const lockfile = reviewLockfiles(readReviewInput(options.currentLockfile), readReviewInput(options.proposedLockfile));
+  const idl = reviewIdl(readReviewInput(options.currentIdl), readReviewInput(options.proposedIdl), program.toBase58(), {
+    current: currentManifest?.idlHash, proposed: manifest?.idlHash,
+  });
+  const policyResult = policy && evaluatePolicy(policy, {
+    signer: manifest?.signer,
+    comparison,
+    evidence: {
+      'signed-release': manifest !== undefined,
+      approval: approval?.state === 'approved',
+      'current-idl': idl.current.status === 'available',
+      'proposed-idl': idl.proposed.status === 'available',
+      'current-lockfile': lockfile.current.status === 'available',
+      'proposed-lockfile': lockfile.proposed.status === 'available',
+    },
+  });
   return {
     network, program: program.toBase58(), buffer: buffer.toBase58(),
     current: {
@@ -158,10 +178,7 @@ export async function inspectUpgrade(options: InspectionOptions) {
     bufferAuthority: candidate?.authority?.toBase58() ?? null,
     expected: expected ?? null,
     actual: actual ?? null,
-    comparison: compareExecutable(expected, actual),
-    lockfile: reviewLockfiles(readReviewInput(options.currentLockfile), readReviewInput(options.proposedLockfile)),
-    idl: reviewIdl(readReviewInput(options.currentIdl), readReviewInput(options.proposedIdl), program.toBase58(), {
-      current: currentManifest?.idlHash, proposed: manifest?.idlHash,
-    }),
+    comparison, lockfile, idl,
+    ...(policyResult ? { policy: policyResult } : {}),
   };
 }

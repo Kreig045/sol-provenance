@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkMatchingExecutable, checkRequiredEvidence, checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
+import { checkMatchingExecutable, checkRequiredEvidence, checkTrustedSigner, evaluatePolicy, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
 
 test('requires an explicit policy version and a list of rules', () => {
   assert.deepEqual(policyEnvelopeSchema.parse({ version: POLICY_VERSION, rules: [] }), { version: 1, rules: [] });
@@ -42,5 +42,18 @@ test('requires the selected evidence rather than accepting a different available
   assert.equal(checkRequiredEvidence(rule, { 'proposed-idl': true }), undefined);
   assert.deepEqual(checkRequiredEvidence(rule, { 'current-idl': true }), {
     rule: 'required-evidence', evidence: 'proposed-idl', expected: 'available', actual: 'unavailable',
+  });
+});
+
+test('lists each failed rule with its expected and actual values', () => {
+  const policy = parsePolicy({ version: 1, rules: [
+    { type: 'matching-executable' }, { type: 'required-evidence', evidence: 'approval' },
+  ] });
+  const comparison = { status: 'unavailable', missing: 'buffer' };
+  assert.deepEqual(evaluatePolicy(policy, { comparison, evidence: {} }), {
+    version: 1, status: 'rejected', failures: [
+      { rule: 'matching-executable', expected: 'match', actual: comparison },
+      { rule: 'required-evidence', evidence: 'approval', expected: 'available', actual: 'unavailable' },
+    ],
   });
 });
