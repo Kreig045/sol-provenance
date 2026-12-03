@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { closeSync, copyFileSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ const receiptDeadlineMs = options.devnet ? 120_000 : 20_000;
 const receiptPollMs = options.devnet ? 1500 : 250;
 const rpcPort = 18_899;
 const rpcUrl = options.devnet ? 'https://api.devnet.solana.com' : `http://127.0.0.1:${rpcPort}`;
-const commitment = options.devnet ? 'finalized' : 'confirmed';
+const commitment = 'finalized';
 const guardBinary = join(prefix, 'sol_provenance.so');
 const originalBinary = join(prefix, 'demo-v1', 'upgrade_target.so');
 const approvedBinary = join(prefix, 'demo-v2', 'upgrade_target.so');
@@ -128,15 +128,31 @@ function anchorRelease(directory, payerPath, authority) {
   const pvs = (...args) => JSON.parse(command(workingTree, process.execPath, [pvsCli, ...args], gitEnv));
   const commit = git('rev-parse', 'HEAD');
   pvs('init', '--repo-id', repoId);
-  pvs('keygen', '--role', 'human', '--name', 'reviewer');
+  const { publicKey: signer } = pvs('keygen', '--role', 'human', '--name', 'reviewer');
   pvs('sign', '--commit', commit, '--author-type', 'human');
-  pvs('bundle');
+  pvs('bundle', '--proof-version', '2');
+  const manifest = join(directory, 'manifest.json');
+  writeFileSync(manifest, JSON.stringify(pvs('sign-release', '--commit', commit, '--artifact', approvedBinary)));
+  const policy = join(directory, 'policy.json');
+  writeFileSync(policy, JSON.stringify({ version: 1, rules: [
+    { type: 'trusted-signer', allowed: [signer] }, { type: 'matching-executable' },
+  ] }));
   const releaseOptions = ['--network', network, '--rpc-url', rpcUrl, '--authority', authority.toBase58(),
     '--program-id', guard.toBase58(), '--artifact', approvedBinary];
   const receipt = pvs('anchor', ...releaseOptions, '--payer', payerPath);
   const evidence = pvs('verify', '--commit', commit, ...releaseOptions);
   assert(evidence.networkVerified && evidence.artifactVerified, 'Release verification failed');
-  return { commit, receipt };
+  const publicReceipt = join(directory, 'receipt.json');
+  const releases = JSON.parse(readFileSync(join(workingTree, '.provenance', 'releases.json'), 'utf8'));
+  const fullReceipt = releases.find((release) => release.signature === receipt.signature);
+  assert(fullReceipt, 'Finalized release receipt is missing');
+  writeFileSync(publicReceipt, JSON.stringify(fullReceipt));
+  const verified = pvs('verify-release', '--manifest', manifest, '--signer', signer, '--receipt', publicReceipt, ...releaseOptions);
+  assert(verified.verified && verified.networkVerified, 'Signed release verification failed');
+  const proof = join(directory, 'disclosure.json');
+  writeFileSync(proof, JSON.stringify(pvs('disclose', '--commit', commit)));
+  assert(pvs('verify-disclosure', '--proof', proof, '--root', receipt.merkleRoot).verified, 'Selective proof verification failed');
+  return { commit, receipt, manifest, signer, policy };
 }
 
 function createFixtureCommit(directory, git) {
@@ -205,6 +221,17 @@ async function assertInstalled(connection, programData, expected) {
   assert(code.subarray(expected.length).every((byte) => byte === 0), 'ProgramData has unexpected trailing bytes');
 }
 
+function inspectBuffer(directory, target, release, buffer, evidence) {
+  const result = spawnSync(process.execPath, [pvsCli, 'inspect-upgrade', '--network', network,
+    '--rpc-url', rpcUrl, '--program', target.toBase58(), '--buffer', buffer.toBase58(),
+    '--release', release.toBase58(), '--guard', guard.toBase58(), '--manifest', evidence.manifest,
+    '--signer', evidence.signer, '--policy', evidence.policy,
+  ], { cwd: directory, encoding: 'utf8', windowsHide: true });
+  if (result.error) throw result.error;
+  assert(result.stdout && (result.status === 0 || result.status === 1), result.stderr || 'Inspection produced no report');
+  return { code: result.status, report: JSON.parse(result.stdout) };
+}
+
 async function demonstrateUpgrade(connection, directory, payer, payerPath, target, authority, repository) {
   const original = readFileSync(originalBinary);
   const approved = readFileSync(approvedBinary);
@@ -213,13 +240,21 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
   const [programData] = PublicKey.findProgramAddressSync([target.toBuffer()], loader);
   await assertInstalled(connection, programData, original);
   console.error(`Anchoring the demo release on ${network}.`);
-  const { commit, receipt } = anchorRelease(directory, payerPath, payer.publicKey);
+  const evidence = anchorRelease(directory, payerPath, payer.publicKey);
+  const { commit, receipt } = evidence;
   const release = new PublicKey(receipt.releaseAddress);
   if (options.devnet) {
     console.error(`Release anchor: ${receipt.signature}`);
     runSolana(directory, payerPath, 'program', 'set-upgrade-authority', target.toBase58(),
       '--new-upgrade-authority', authority.toBase58(), '--skip-new-upgrade-authority-signer-check');
   }
+  const approvedBuffer = stageBuffer(directory, payerPath, authority, 'approved-buffer', approvedBinary);
+  const beforeApproval = inspectBuffer(directory, target, release, approvedBuffer, evidence);
+  assert.equal(beforeApproval.code, 0, JSON.stringify(beforeApproval.report));
+  assert.equal(beforeApproval.report.approval.state, 'not-approved');
+  assert.equal(beforeApproval.report.comparison.status, 'match');
+  assert.equal(beforeApproval.report.policy.status, 'accepted');
+
   const [approval] = PublicKey.findProgramAddressSync([Buffer.from('demo-approval'), release.toBuffer(), target.toBuffer()], guard);
   const length = Buffer.alloc(4);
   length.writeUInt32LE(approved.length);
@@ -243,7 +278,7 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
   if (options.devnet) console.error(`Rejected upgrade: ${rejected.signature}`);
 
   console.error('Installing the approved binary under the same approval.');
-  const upgraded = await execute(stageBuffer(directory, payerPath, authority, 'approved-buffer', approvedBinary));
+  const upgraded = await execute(approvedBuffer);
   assert.equal(upgraded.meta.err, null, upgraded.meta.logMessages?.join('\n'));
   await assertInstalled(connection, programData, approved);
   return {
