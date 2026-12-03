@@ -18,11 +18,45 @@ pvs sign --commit "$(git rev-parse HEAD)" --author-type human
 pvs bundle && pvs verify --commit "$(git rev-parse HEAD)"
 ```
 
+## Inspect an upgrade before voting
+
+Set `NEW_COMMIT` to the reviewed commit hash and `ARTIFACT` to its compiled program file. Set `PROPOSED_IDL`, `CURRENT_IDL`, `PROPOSED_LOCKFILE`, and `CURRENT_LOCKFILE` to the files used in this example. Set `REVIEWER_KEY` to the name of your local signing key and `REVIEWER` to its trusted public key.
+
+```sh
+pvs sign --commit "$NEW_COMMIT" --author-type human --key "$REVIEWER_KEY"
+pvs bundle --proof-version 2
+pvs sign-release --commit "$NEW_COMMIT" --artifact "$ARTIFACT" --key "$REVIEWER_KEY" --idl "$PROPOSED_IDL" > manifest.json
+```
+
+Save the following as `policy.json`.
+
+```json
+{
+  "version": 1,
+  "rules": [
+    { "type": "matching-executable" },
+    { "type": "required-evidence", "evidence": "signed-release" }
+  ]
+}
+```
+
+Set `PROGRAM` to the program address and `BUFFER` to the loader-v3 buffer in the proposal. Use the cluster that contains both accounts.
+
+```sh
+pvs inspect-upgrade --network devnet --program "$PROGRAM" --buffer "$BUFFER" \
+  --manifest manifest.json --signer "$REVIEWER" \
+  --current-idl "$CURRENT_IDL" --proposed-idl "$PROPOSED_IDL" \
+  --current-lockfile "$CURRENT_LOCKFILE" --proposed-lockfile "$PROPOSED_LOCKFILE" \
+  --policy policy.json
+```
+
+Review `comparison`, `policy`, `idl`, and `lockfile` in the report. The inspection compares the lockfiles supplied by the reviewer. A signed IDL hash, when present, is checked against the corresponding file. To check approval on the single-approver guard, include `--release` and the trusted `--guard` program address.
+
 <a name="windows-demo"></a>
 
 ## Run the portable Windows x64 demo
 
-Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner connects to `127.0.0.1:18899` and creates a temporary ledger and payer. Agave listens on all interfaces for RPC and WebSocket connections on ports 18899 and 18900. Run the demo on a trusted network or block inbound access to those ports.
+Extract the Windows x64 demo archive and run `run-demo.cmd`. The archive includes Node.js, MinGit, the Agave 2.3.13 validator and the compiled SBF files. The runner connects to `127.0.0.1:18899` and creates a temporary ledger and payer. The validator binds its RPC and WebSocket ports 18899 and 18900 to localhost. If Agave reports a snapshot symlink error on Windows, use the Linux demo below.
 
 Agave requires the [Microsoft Visual C++ v14 Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). Install it first on a Windows PC that lacks the runtime.
 
@@ -47,7 +81,7 @@ cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-tar
 cargo build-sbf --tools-version v1.52 --manifest-path tests/fixtures/upgrade-target/Cargo.toml \
   --features version-two --sbf-out-dir target/deploy/demo-v2 -- --locked
 cargo test --locked
-node cli/test/run-local-demo.mjs
+npm --prefix cli run test:guarded-upgrade
 ```
 
 The runner starts a disposable validator and checks both upgrade outcomes. It uses the same SBF files as the Windows package. The validator opens TCP ports 18899 and 18900 as described above.

@@ -15,7 +15,12 @@ pvs anchor --network <localnet|devnet> --payer <keypair> [--repo-id <name>] [--p
 pvs verify --commit <hash> [--network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]] [--artifact <path>]
 pvs sign-release --commit <hash> --artifact <path> [--key <name>] [--idl <path>]
 pvs verify-release --manifest <path> --signer <pubkey> --artifact <path> [--receipt <path> --network <localnet|devnet> --authority <pubkey> [--program-id <pubkey>] [--rpc-url <url>]]
-pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey> [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>] [--current-commit <hash>] [--current-manifest <path> --current-signer <pubkey>] [--current-idl <path>] [--proposed-idl <path>] [--current-lockfile <path>] [--proposed-lockfile <path>] [--policy <path>] [--rpc-url <url>]`;
+pvs inspect-upgrade --network <localnet|devnet> --program <pubkey> --buffer <pubkey>
+    [--manifest <path> --signer <pubkey>] [--release <pubkey> --guard <pubkey>]
+    [--current-commit <hash>] [--current-manifest <path> --current-signer <pubkey>]
+    [--current-idl <path>] [--proposed-idl <path>] [--current-lockfile <path>] [--proposed-lockfile <path>]
+    [--policy <path>] [--rpc-url <url>]
+    Supply a signed manifest, an on-chain release, or both.`;
 const networkArguments = ['network', 'program-id', 'authority', 'rpc-url'];
 const commands: Record<string, string[]> = {
   init: ['repo-id'], keygen: ['role', 'name'],
