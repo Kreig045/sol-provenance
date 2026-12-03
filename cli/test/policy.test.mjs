@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkMatchingExecutable, checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
+import { checkMatchingExecutable, checkRequiredEvidence, checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
 
 test('requires an explicit policy version and a list of rules', () => {
   assert.deepEqual(policyEnvelopeSchema.parse({ version: POLICY_VERSION, rules: [] }), { version: 1, rules: [] });
@@ -35,4 +35,12 @@ test('requires a matching executable and retains hash and length results on refu
   const mismatch = { status: 'mismatch', hashMatches: true, lengthMatches: false };
   assert.deepEqual(checkMatchingExecutable(mismatch), { rule: 'matching-executable', expected: 'match', actual: mismatch });
   assert.equal(checkMatchingExecutable({ status: 'unavailable', missing: 'buffer' }).actual.missing, 'buffer');
+});
+
+test('requires the selected evidence rather than accepting a different available input', () => {
+  const rule = { type: 'required-evidence', evidence: 'proposed-idl' };
+  assert.equal(checkRequiredEvidence(rule, { 'proposed-idl': true }), undefined);
+  assert.deepEqual(checkRequiredEvidence(rule, { 'current-idl': true }), {
+    rule: 'required-evidence', evidence: 'proposed-idl', expected: 'available', actual: 'unavailable',
+  });
 });

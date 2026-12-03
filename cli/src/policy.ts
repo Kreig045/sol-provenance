@@ -64,3 +64,11 @@ export function checkMatchingExecutable(comparison: ExecutableComparison) {
   if (comparison.status === 'match') return undefined;
   return { rule: 'matching-executable' as const, expected: 'match', actual: comparison };
 }
+
+type RequiredEvidenceRule = Extract<PolicyRule, { type: 'required-evidence' }>;
+type AvailableEvidence = Partial<Record<Evidence, boolean>>;
+
+export function checkRequiredEvidence(rule: RequiredEvidenceRule, available: AvailableEvidence) {
+  if (available[rule.evidence] === true) return undefined;
+  return { rule: rule.type, evidence: rule.evidence, expected: 'available', actual: 'unavailable' };
+}
