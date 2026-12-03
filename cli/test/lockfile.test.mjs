@@ -48,3 +48,11 @@ test('reports the changed anchor-lang version and leaves ambiguous versions unpa
   const ambiguous = lockfile([pkg('anchor-lang', '0.32.1'), pkg('anchor-lang', '0.29.0')]);
   assert.deepEqual(reviewLockfiles(before, ambiguous).versionChanges, []);
 });
+
+test('reports the changed solana-program version separately', () => {
+  const before = lockfile([pkg('solana-program', '2.2.0'), pkg('untracked', '1.0.0')]);
+  const after = lockfile([pkg('solana-program', '2.3.0'), pkg('untracked', '2.0.0')]);
+  assert.deepEqual(reviewLockfiles(before, after).versionChanges, [
+    { name: 'solana-program', current: '2.2.0', proposed: '2.3.0' },
+  ]);
+});
