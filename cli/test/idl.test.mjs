@@ -152,3 +152,21 @@ test('compares a nested Borsh field type and the exact size of a fixed array', (
     { kind: 'field-type', path: ['holder', 'history', 'item'], before: 'u8', after: 'i8' },
   ]);
 });
+
+const enumeration = (name, variants) => ({ name, type: { kind: 'enum', variants } });
+const variant = (name, fields) => ({ name, fields });
+
+test('reports enum variant additions, removals and ordinal changes', () => {
+  const account = definition('Vault', [field('mode', defined('Mode'))]);
+  const before = accountsDocument(['Vault'], [
+    account, enumeration('Mode', [variant('Open'), variant('Deprecated'), variant('Closed')]),
+  ]);
+  const after = accountsDocument(['Vault'], [
+    account, enumeration('Mode', [variant('Closed'), variant('Paused'), variant('Open')]),
+  ]);
+  assert.deepEqual(inspectLayouts(before, after)[0].changes, [
+    { kind: 'variant-removed', path: ['mode', 'Deprecated'] },
+    { kind: 'variant-added', path: ['mode', 'Paused'] },
+    { kind: 'variant-order', path: ['mode'], before: ['Open', 'Deprecated', 'Closed'], after: ['Closed', 'Paused', 'Open'] },
+  ]);
+});

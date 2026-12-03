@@ -91,32 +91,38 @@ export function resolveAccountLayouts(idl: AnchorIdl): Map<string, AccountLayout
 }
 
 interface LayoutChange {
-  kind: 'field-added' | 'field-removed' | 'field-order' | 'field-type' | 'array-length';
+  kind: 'field-type' | 'array-length' | `${'field' | 'variant'}-${'added' | 'removed' | 'order'}`;
   path: string[];
   before?: string[] | string | number;
   after?: string[] | string | number;
 }
 
-function compareMemberNames(before: { name: string }[], after: { name: string }[], path: string[], changes: LayoutChange[]) {
+function compareMemberNames(
+  before: { name: string }[], after: { name: string }[], path: string[], changes: LayoutChange[], member: 'field' | 'variant',
+) {
   const beforeNames = before.map(({ name }) => name);
   const afterNames = after.map(({ name }) => name);
   const oldNames = new Set(beforeNames);
   const newNames = new Set(afterNames);
   for (const name of beforeNames) {
-    if (!newNames.has(name)) changes.push({ kind: 'field-removed', path: [...path, name] });
+    if (!newNames.has(name)) changes.push({ kind: `${member}-removed`, path: [...path, name] });
   }
   for (const name of afterNames) {
-    if (!oldNames.has(name)) changes.push({ kind: 'field-added', path: [...path, name] });
+    if (!oldNames.has(name)) changes.push({ kind: `${member}-added`, path: [...path, name] });
   }
   const previousOrder = beforeNames.filter((name) => newNames.has(name));
   const proposedOrder = afterNames.filter((name) => oldNames.has(name));
-  if (previousOrder.some((name, index) => name !== proposedOrder[index])) {
-    changes.push({ kind: 'field-order', path, before: previousOrder, after: proposedOrder });
+  const orderChanged = member === 'variant'
+    ? beforeNames.some((name, index) => newNames.has(name) && afterNames.indexOf(name) !== index)
+    : previousOrder.some((name, index) => name !== proposedOrder[index]);
+  if (orderChanged) {
+    changes.push({ kind: `${member}-order`, path, before: member === 'variant' ? beforeNames : previousOrder,
+      after: member === 'variant' ? afterNames : proposedOrder });
   }
 }
 
 function compareFields(before: Field[], after: Field[], path: string[], changes: LayoutChange[]) {
-  compareMemberNames(before, after, path, changes);
+  compareMemberNames(before, after, path, changes, 'field');
   const previous = new Map(before.map((field) => [field.name, field.layout]));
   for (const field of after) {
     const layout = previous.get(field.name);
@@ -136,6 +142,9 @@ function compareLayout(before: Layout, after: Layout, path: string[], changes: L
   }
   if (before.kind === 'struct' && after.kind === 'struct') {
     compareFields(before.fields, after.fields, path, changes);
+  }
+  if (before.kind === 'enum' && after.kind === 'enum') {
+    compareMemberNames(before.variants, after.variants, path, changes, 'variant');
   }
   if ('item' in before && 'item' in after && before.kind === after.kind) {
     compareLayout(before.item, after.item, [...path, 'item'], changes);
