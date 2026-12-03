@@ -52,3 +52,15 @@ export function checkTrustedSigner(rule: TrustedSignerRule, signer?: string) {
   if (signer && rule.allowed.includes(signer)) return undefined;
   return { rule: rule.type, expected: rule.allowed, actual: signer ?? null };
 }
+
+type ExecutableComparison = {
+  status: 'match' | 'mismatch' | 'unavailable';
+  hashMatches?: boolean;
+  lengthMatches?: boolean;
+  missing?: string;
+};
+
+export function checkMatchingExecutable(comparison: ExecutableComparison) {
+  if (comparison.status === 'match') return undefined;
+  return { rule: 'matching-executable' as const, expected: 'match', actual: comparison };
+}

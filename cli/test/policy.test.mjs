@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
+import { checkMatchingExecutable, checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
 
 test('requires an explicit policy version and a list of rules', () => {
   assert.deepEqual(policyEnvelopeSchema.parse({ version: POLICY_VERSION, rules: [] }), { version: 1, rules: [] });
@@ -28,4 +28,11 @@ test('accepts the configured signer and reports absent or unexpected signers', (
     rule: 'trusted-signer', expected: [trusted], actual: 'untrusted',
   });
   assert.equal(checkTrustedSigner(rule).actual, null);
+});
+
+test('requires a matching executable and retains hash and length results on refusal', () => {
+  assert.equal(checkMatchingExecutable({ status: 'match', hashMatches: true, lengthMatches: true }), undefined);
+  const mismatch = { status: 'mismatch', hashMatches: true, lengthMatches: false };
+  assert.deepEqual(checkMatchingExecutable(mismatch), { rule: 'matching-executable', expected: 'match', actual: mismatch });
+  assert.equal(checkMatchingExecutable({ status: 'unavailable', missing: 'buffer' }).actual.missing, 'buffer');
 });
