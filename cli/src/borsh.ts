@@ -91,10 +91,10 @@ export function resolveAccountLayouts(idl: AnchorIdl): Map<string, AccountLayout
 }
 
 interface LayoutChange {
-  kind: 'field-added' | 'field-removed' | 'field-order';
+  kind: 'field-added' | 'field-removed' | 'field-order' | 'field-type' | 'array-length';
   path: string[];
-  before?: string[];
-  after?: string[];
+  before?: string[] | string | number;
+  after?: string[] | string | number;
 }
 
 function compareMemberNames(before: { name: string }[], after: { name: string }[], path: string[], changes: LayoutChange[]) {
@@ -125,6 +125,15 @@ function compareFields(before: Field[], after: Field[], path: string[], changes:
 }
 
 function compareLayout(before: Layout, after: Layout, path: string[], changes: LayoutChange[]) {
+  const previousType = before.kind === 'scalar' ? before.type : before.kind;
+  const proposedType = after.kind === 'scalar' ? after.type : after.kind;
+  if (previousType !== proposedType) {
+    changes.push({ kind: 'field-type', path, before: previousType, after: proposedType });
+    return;
+  }
+  if (before.kind === 'array' && after.kind === 'array' && before.length !== after.length) {
+    changes.push({ kind: 'array-length', path, before: before.length, after: after.length });
+  }
   if (before.kind === 'struct' && after.kind === 'struct') {
     compareFields(before.fields, after.fields, path, changes);
   }

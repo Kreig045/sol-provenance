@@ -136,3 +136,19 @@ test('reports added, removed and reordered Borsh fields independently', () => {
     { kind: 'field-order', path: [], before: ['owner', 'limit'], after: ['limit', 'owner'] },
   ] }]);
 });
+
+test('compares a nested Borsh field type and the exact size of a fixed array', () => {
+  const account = definition('Vault', [field('holder', defined('Holder')), field('data', 'bytes')]);
+  const before = accountsDocument(['Vault'], [account, definition('Holder', [
+    field('limit', 'u64'), field('history', { array: ['u8', 4] }),
+  ])]);
+  const after = accountsDocument(['Vault'], [
+    definition('Vault', [field('holder', defined('Holder')), field('data', { vec: 'u8' })]),
+    definition('Holder', [field('limit', 'u128'), field('history', { array: ['i8', 8] })]),
+  ]);
+  assert.deepEqual(inspectLayouts(before, after)[0].changes, [
+    { kind: 'field-type', path: ['holder', 'limit'], before: 'u64', after: 'u128' },
+    { kind: 'array-length', path: ['holder', 'history'], before: 4, after: 8 },
+    { kind: 'field-type', path: ['holder', 'history', 'item'], before: 'u8', after: 'i8' },
+  ]);
+});
