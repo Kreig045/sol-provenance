@@ -368,3 +368,36 @@ test('inspect-upgrade compares a reviewed pair of signed Anchor IDLs', async (co
   assert.equal(changed.code, 1, changed.stderr);
   assert.deepEqual(JSON.parse(changed.stdout).idl.proposed, { status: 'unavailable', reason: 'hash-mismatch' });
 });
+
+test('inspect-upgrade reports Borsh field order, types, variants and unavailable layouts together', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const field = (name, type) => ({ name, type });
+  const definition = (name, fields) => ({ name, type: { kind: 'struct', fields } });
+  const variants = (names) => ({ name: 'Mode', type: { kind: 'enum', variants: names.map((name) => ({ name })) } });
+  const document = (types) => ({
+    address: fixture.program.toBase58(), metadata: { spec: '0.1.0' }, instructions: [],
+    accounts: ['Vault', 'Opaque'].map((name) => ({ name, discriminator: [1] })), types,
+  });
+  const mode = field('mode', { defined: { name: 'Mode' } });
+  const owner = field('owner', 'pubkey');
+  const opaque = definition('Opaque', []);
+  const current = join(fixture.directory, 'current-idl.json');
+  const proposed = join(fixture.directory, 'proposed-idl.json');
+  writeFileSync(current, JSON.stringify(document([
+    definition('Vault', [owner, field('limit', 'u64'), mode]), variants(['Open', 'Closed']), opaque,
+  ])));
+  writeFileSync(proposed, JSON.stringify(document([
+    definition('Vault', [field('limit', 'u128'), owner, mode]), variants(['Closed', 'Open']),
+    { ...opaque, serialization: 'bytemuck' },
+  ])));
+  const result = await fixture.invoke(...fixture.signature, '--current-idl', current, '--proposed-idl', proposed);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).idl.layouts, [
+    { account: 'Opaque', status: 'unavailable', current: null, proposed: 'Unsupported serialization: Opaque' },
+    { account: 'Vault', status: 'compared', changes: [
+      { kind: 'field-order', path: [], before: ['owner', 'limit', 'mode'], after: ['limit', 'owner', 'mode'] },
+      { kind: 'field-type', path: ['limit'], before: 'u64', after: 'u128' },
+      { kind: 'variant-order', path: ['mode'], before: ['Open', 'Closed'], after: ['Closed', 'Open'] },
+    ] },
+  ]);
+});
