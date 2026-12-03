@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { resolveAccountLayouts } from '../dist/borsh.js';
 import { accountTypeDefinitions, idlSchema } from '../dist/idl-model.js';
-import { readIdlInput, reviewIdl } from '../dist/idl.js';
+import { reviewIdl } from '../dist/idl.js';
+import { readReviewInput } from '../dist/store.js';
 
 test('loads both IDL files as exact bytes and recognizes absent inputs', (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'pvs-idl-test-'));
@@ -15,10 +16,10 @@ test('loads both IDL files as exact bytes and recognizes absent inputs', (contex
   const proposed = join(directory, 'proposed.json');
   writeFileSync(current, '{ "revision": 1 }');
   writeFileSync(proposed, '{ "revision": 2 }');
-  assert.equal(readIdlInput(current).toString(), '{ "revision": 1 }');
-  assert.equal(readIdlInput(proposed).toString(), '{ "revision": 2 }');
-  assert.equal(readIdlInput(), undefined);
-  assert.equal(readIdlInput(join(directory, 'missing.json')), undefined);
+  assert.equal(readReviewInput(current).toString(), '{ "revision": 1 }');
+  assert.equal(readReviewInput(proposed).toString(), '{ "revision": 2 }');
+  assert.equal(readReviewInput(), undefined);
+  assert.equal(readReviewInput(join(directory, 'missing.json')), undefined);
 });
 
 const program = '11111111111111111111111111111111';

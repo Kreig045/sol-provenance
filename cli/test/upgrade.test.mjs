@@ -401,3 +401,19 @@ test('inspect-upgrade reports Borsh field order, types, variants and unavailable
     ] },
   ]);
 });
+
+test('inspect-upgrade accepts independent current and proposed Cargo.lock paths', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const current = join(fixture.directory, 'Cargo.lock');
+  const proposed = join(fixture.directory, 'new-Cargo.lock');
+  writeFileSync(current, 'version = 4');
+  const args = [...fixture.signature, '--current-lockfile', current, '--proposed-lockfile', proposed];
+  const read = async () => {
+    const result = await fixture.invoke(...args);
+    assert.equal(result.code, 0, result.stderr);
+    return JSON.parse(result.stdout).lockfile;
+  };
+  assert.deepEqual(await read(), { currentSupplied: true, proposedSupplied: false });
+  writeFileSync(proposed, 'version = 4');
+  assert.deepEqual(await read(), { currentSupplied: true, proposedSupplied: true });
+});

@@ -1,17 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { compareAccountLayouts } from './borsh.js';
 import { type AnchorIdl, idlSchema, type InstructionAccount } from './idl-model.js';
 import { canonicalJson, sha256 } from './model.js';
-
-export function readIdlInput(path?: string): Buffer | undefined {
-  if (!path) return undefined;
-  try {
-    return readFileSync(path);
-  } catch (failure) {
-    if ((failure as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw failure;
-  }
-}
 
 type IdlInput = { status: 'available'; document: AnchorIdl; hashVerified: boolean }
   | { status: 'unavailable'; reason: 'missing' | 'invalid-format' | 'program-mismatch' | 'hash-mismatch' };
