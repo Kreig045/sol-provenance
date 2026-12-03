@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { connect, readRelease, releaseAddress } from './chain.js';
 import { reviewIdl } from './idl.js';
 import { verifyReleaseSignature } from './keys.js';
+import { reviewLockfiles } from './lockfile.js';
 import { type ProgramDeployment, readProgramDeployment, readUpgradeBuffer } from './loader.js';
 import { addressSchema, commitSchema, networkSchema, type ReleaseManifest, sha256, signedReleaseSchema, slotSchema } from './model.js';
 import { readJson, readReviewInput } from './store.js';
@@ -158,10 +159,7 @@ export async function inspectUpgrade(options: InspectionOptions) {
     expected: expected ?? null,
     actual: actual ?? null,
     comparison: compareExecutable(expected, actual),
-    lockfile: {
-      currentSupplied: readReviewInput(options.currentLockfile) !== undefined,
-      proposedSupplied: readReviewInput(options.proposedLockfile) !== undefined,
-    },
+    lockfile: reviewLockfiles(readReviewInput(options.currentLockfile), readReviewInput(options.proposedLockfile)),
     idl: reviewIdl(readReviewInput(options.currentIdl), readReviewInput(options.proposedIdl), program.toBase58(), {
       current: currentManifest?.idlHash, proposed: manifest?.idlHash,
     }),

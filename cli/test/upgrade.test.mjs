@@ -413,7 +413,9 @@ test('inspect-upgrade accepts independent current and proposed Cargo.lock paths'
     assert.equal(result.code, 0, result.stderr);
     return JSON.parse(result.stdout).lockfile;
   };
-  assert.deepEqual(await read(), { currentSupplied: true, proposedSupplied: false });
+  const missing = await read();
+  assert.equal(missing.status, 'unavailable');
+  assert.deepEqual(missing.proposed, { status: 'unavailable', reason: 'missing' });
   writeFileSync(proposed, 'version = 4');
-  assert.deepEqual(await read(), { currentSupplied: true, proposedSupplied: true });
+  assert.equal((await read()).status, 'available');
 });

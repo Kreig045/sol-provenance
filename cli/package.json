@@ -5,8 +5,12 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "bin": { "pvs": "./dist/index.js" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "pvs": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "tsc && tsc --noEmit --strict --skipLibCheck --module NodeNext --target ES2023 --typeRoots node_modules/@types ../hooks/commit-hook.ts",
     "test": "npm run build && node --test test/*.test.mjs"
@@ -14,6 +18,7 @@
   "dependencies": {
     "@solana/web3.js": "1.98.4",
     "bs58": "6.0.0",
+    "smol-toml": "1.9.1",
     "tweetnacl": "1.0.3",
     "zod": "4.6.7"
   },
