@@ -436,3 +436,33 @@ test('inspect-upgrade finds the source and tracked version changes in the Cargo.
     ],
   });
 });
+
+test('inspect-upgrade applies policy rules to an accepted and a rejected release', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const policy = join(fixture.directory, 'policy.json');
+  const current = join(fixture.directory, 'Cargo.lock');
+  writeFileSync(current, 'version = 4');
+  const rules = [
+    { type: 'trusted-signer', allowed: [fixture.manifest.signer] },
+    { type: 'matching-executable' },
+    { type: 'required-evidence', evidence: 'current-lockfile' },
+  ];
+  writeFileSync(policy, JSON.stringify({ version: 2, rules }));
+  const invalid = await fixture.invoke(...fixture.signature, '--policy', policy);
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.stderr, /Unsupported policy version: 2/);
+  assert.deepEqual(fixture.requests, []);
+
+  writeFileSync(policy, JSON.stringify({ version: 1, rules }));
+  const accepted = await fixture.invoke(...fixture.signature, '--policy', policy, '--current-lockfile', current);
+  assert.equal(accepted.code, 0, accepted.stderr);
+  assert.deepEqual(JSON.parse(accepted.stdout).policy, { version: 1, status: 'accepted', failures: [] });
+
+  fixture.accounts.set(fixture.buffer.toBase58(), bufferAccount(Buffer.from([1, 1, 1, 0]), fixture.guard.authority));
+  const rejected = await fixture.invoke(...fixture.signature, '--policy', policy);
+  assert.equal(rejected.code, 1, rejected.stderr);
+  assert.deepEqual(JSON.parse(rejected.stdout).policy, { version: 1, status: 'rejected', failures: [
+    { rule: 'matching-executable', expected: 'match', actual: { status: 'mismatch', hashMatches: false, lengthMatches: true } },
+    { rule: 'required-evidence', evidence: 'current-lockfile', expected: 'available', actual: 'unavailable' },
+  ] });
+});
