@@ -123,6 +123,15 @@ test('resolves nested Borsh shapes and isolates missing, recursive and non-Borsh
 
 const inspectLayouts = (before, after) => reviewIdl(data(before), data(after), program).layouts;
 
+test('identifies which account layout is unavailable and why', () => {
+  const before = accountsDocument(['Vault'], [definition('Vault', [field('owner', 'pubkey')])]);
+  const after = accountsDocument(['Vault'], [definition('Vault', [field('owner', defined('MissingOwner'))])]);
+  assert.deepEqual(inspectLayouts(before, after), [{
+    account: 'Vault', status: 'unavailable', current: null,
+    proposed: 'Missing type definition: MissingOwner',
+  }]);
+});
+
 test('reports added, removed and reordered Borsh fields independently', () => {
   const before = accountsDocument(['Vault'], [definition('Vault', [
     field('owner', 'pubkey'), field('removed', 'u8'), field('limit', 'u64'),
