@@ -271,7 +271,12 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
     meta(SYSVAR_CLOCK_PUBKEY), meta(loader),
   ]));
   console.error('Checking that the guard rejects the unmatched binary.');
-  const rejected = await execute(stageBuffer(directory, payerPath, authority, 'wrong-buffer', originalBinary));
+  const wrongBuffer = stageBuffer(directory, payerPath, authority, 'wrong-buffer', originalBinary);
+  const rejectedInspection = inspectBuffer(directory, target, release, wrongBuffer, evidence);
+  assert.equal(rejectedInspection.code, 1, JSON.stringify(rejectedInspection.report));
+  assert.deepEqual(rejectedInspection.report.comparison, { status: 'mismatch', hashMatches: false, lengthMatches: true });
+  assert.equal(rejectedInspection.report.policy.status, 'rejected');
+  const rejected = await execute(wrongBuffer);
   assert(rejected.meta.err, 'Unexpectedly installed the wrong executable');
   assert.match(rejected.meta.logMessages?.join('\n') ?? '', /Error Code: ExecutableMismatch/);
   await assertInstalled(connection, programData, original);
@@ -286,6 +291,7 @@ async function demonstrateUpgrade(connection, directory, payer, payerPath, targe
     anchor: receipt.signature, approval: approval.toBase58(), approvalTransaction: authorization.signature,
     rejected: rejected.signature, upgraded: upgraded.signature, installedSha256: digest(approved),
     executableBytes: approved.length, upgradeComputeUnits: upgraded.meta.computeUnitsConsumed,
+    wrongBufferInspection: rejectedInspection.report.comparison,
   };
 }
 
