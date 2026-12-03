@@ -45,3 +45,10 @@ export function readPolicy(path: string) {
   if (!document) throw new Error('Policy file is missing');
   return parsePolicy(document);
 }
+
+type TrustedSignerRule = Extract<PolicyRule, { type: 'trusted-signer' }>;
+
+export function checkTrustedSigner(rule: TrustedSignerRule, signer?: string) {
+  if (signer && rule.allowed.includes(signer)) return undefined;
+  return { rule: rule.type, expected: rule.allowed, actual: signer ?? null };
+}

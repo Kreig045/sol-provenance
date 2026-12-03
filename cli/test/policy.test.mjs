@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
+import { checkTrustedSigner, parsePolicy, POLICY_VERSION, policyEnvelopeSchema } from '../dist/policy.js';
 
 test('requires an explicit policy version and a list of rules', () => {
   assert.deepEqual(policyEnvelopeSchema.parse({ version: POLICY_VERSION, rules: [] }), { version: 1, rules: [] });
@@ -18,4 +18,14 @@ test('refuses unknown policy versions, rule names and parameters', () => {
     /32-byte Solana public key/);
   assert.deepEqual(parsePolicy({ version: 1, rules: [{ type: 'required-evidence', evidence: 'approval' }] }).rules,
     [{ type: 'required-evidence', evidence: 'approval' }]);
+});
+
+test('accepts the configured signer and reports absent or unexpected signers', () => {
+  const trusted = '11111111111111111111111111111111';
+  const rule = { type: 'trusted-signer', allowed: [trusted] };
+  assert.equal(checkTrustedSigner(rule, trusted), undefined);
+  assert.deepEqual(checkTrustedSigner(rule, 'untrusted'), {
+    rule: 'trusted-signer', expected: [trusted], actual: 'untrusted',
+  });
+  assert.equal(checkTrustedSigner(rule).actual, null);
 });
