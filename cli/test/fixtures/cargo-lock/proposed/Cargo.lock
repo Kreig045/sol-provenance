@@ -1,0 +1,16 @@
+version = 4
+
+[[package]]
+name = "anchor-lang"
+version = "0.32.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "review-helper"
+version = "0.1.0"
+source = "git+https://example.invalid/review-helper?branch=stable#1234567890abcdef1234567890abcdef12345678"
+
+[[package]]
+name = "solana-program"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

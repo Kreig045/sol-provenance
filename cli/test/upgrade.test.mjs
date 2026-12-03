@@ -419,3 +419,20 @@ test('inspect-upgrade accepts independent current and proposed Cargo.lock paths'
   writeFileSync(proposed, 'version = 4');
   assert.equal((await read()).status, 'available');
 });
+
+test('inspect-upgrade finds the source and tracked version changes in the Cargo.lock pair', async (context) => {
+  const fixture = await inspectionFixture(context);
+  const path = (side) => fileURLToPath(new URL('./fixtures/cargo-lock/' + side + '/Cargo.lock', import.meta.url));
+  const result = await fixture.invoke(...fixture.signature, '--current-lockfile', path('current'),
+    '--proposed-lockfile', path('proposed'));
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).lockfile, {
+    status: 'available', current: { status: 'available' }, proposed: { status: 'available' }, ambiguous: [],
+    sourceChanges: [{ name: 'review-helper', current: 'registry+https://github.com/rust-lang/crates.io-index',
+      proposed: 'git+https://example.invalid/review-helper?branch=stable#1234567890abcdef1234567890abcdef12345678' }],
+    versionChanges: [
+      { name: 'anchor-lang', current: '0.31.1', proposed: '0.32.1' },
+      { name: 'solana-program', current: '2.2.1', proposed: '2.3.0' },
+    ],
+  });
+});
