@@ -81,7 +81,10 @@ function compareLockfiles(current: LockPackage[], proposed: LockPackage[]) {
   const { pairs, ambiguous } = matchRevisions(current, proposed);
   const sourceChanges = pairs.filter(({ before, after }) => before.source !== after.source)
     .map(({ before, after }) => ({ name: before.name, current: before.source ?? null, proposed: after.source ?? null }));
-  return { ambiguous, sourceChanges };
+  const tracked = ['anchor-lang'];
+  const versionChanges = pairs.filter(({ before, after }) => tracked.includes(before.name) && before.version !== after.version)
+    .map(({ before, after }) => ({ name: before.name, current: before.version, proposed: after.version }));
+  return { ambiguous, sourceChanges, versionChanges };
 }
 
 export function reviewLockfiles(current: Buffer | undefined, proposed: Buffer | undefined) {

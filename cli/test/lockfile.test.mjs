@@ -38,3 +38,13 @@ test('reports a crates.io to Git source change alongside an unchanged parallel v
   ]);
   assert.deepEqual(reviewLockfiles(current, proposed).ambiguous, []);
 });
+
+test('reports the changed anchor-lang version and leaves ambiguous versions unpaired', () => {
+  const before = lockfile([pkg('anchor-lang', '0.31.0'), pkg('anchor-lang', '0.28.0')]);
+  const after = lockfile([pkg('anchor-lang', '0.32.1'), pkg('anchor-lang', '0.28.0')]);
+  assert.deepEqual(reviewLockfiles(before, after).versionChanges, [
+    { name: 'anchor-lang', current: '0.31.0', proposed: '0.32.1' },
+  ]);
+  const ambiguous = lockfile([pkg('anchor-lang', '0.32.1'), pkg('anchor-lang', '0.29.0')]);
+  assert.deepEqual(reviewLockfiles(before, ambiguous).versionChanges, []);
+});
