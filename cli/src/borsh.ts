@@ -130,6 +130,15 @@ function compareFields(before: Field[], after: Field[], path: string[], changes:
   }
 }
 
+function compareVariants(before: Variant[], after: Variant[], path: string[], changes: LayoutChange[]) {
+  compareMemberNames(before, after, path, changes, 'variant');
+  const previous = new Map(before.map((variant) => [variant.name, variant.fields]));
+  for (const variant of after) {
+    const fields = previous.get(variant.name);
+    if (fields) compareFields(fields, variant.fields, [...path, variant.name], changes);
+  }
+}
+
 function compareLayout(before: Layout, after: Layout, path: string[], changes: LayoutChange[]) {
   const previousType = before.kind === 'scalar' ? before.type : before.kind;
   const proposedType = after.kind === 'scalar' ? after.type : after.kind;
@@ -144,7 +153,7 @@ function compareLayout(before: Layout, after: Layout, path: string[], changes: L
     compareFields(before.fields, after.fields, path, changes);
   }
   if (before.kind === 'enum' && after.kind === 'enum') {
-    compareMemberNames(before.variants, after.variants, path, changes, 'variant');
+    compareVariants(before.variants, after.variants, path, changes);
   }
   if ('item' in before && 'item' in after && before.kind === after.kind) {
     compareLayout(before.item, after.item, [...path, 'item'], changes);

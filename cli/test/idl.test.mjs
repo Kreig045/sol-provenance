@@ -170,3 +170,21 @@ test('reports enum variant additions, removals and ordinal changes', () => {
     { kind: 'variant-order', path: ['mode'], before: ['Open', 'Deprecated', 'Closed'], after: ['Closed', 'Paused', 'Open'] },
   ]);
 });
+
+test('reports nested named and tuple fields inside matching enum variants', () => {
+  const account = definition('Vault', [field('mode', defined('Mode'))]);
+  const before = accountsDocument(['Vault'], [account, enumeration('Mode', [
+    variant('Open', [field('limit', 'u64'), field('owner', 'pubkey')]),
+    variant('Closed', ['u8']),
+  ])]);
+  const after = accountsDocument(['Vault'], [account, enumeration('Mode', [
+    variant('Open', [field('owner', 'pubkey'), field('limit', 'u128'), field('flag', 'bool')]),
+    variant('Closed', ['u16']),
+  ])]);
+  assert.deepEqual(inspectLayouts(before, after)[0].changes, [
+    { kind: 'field-added', path: ['mode', 'Open', 'flag'] },
+    { kind: 'field-order', path: ['mode', 'Open'], before: ['limit', 'owner'], after: ['owner', 'limit'] },
+    { kind: 'field-type', path: ['mode', 'Open', 'limit'], before: 'u64', after: 'u128' },
+    { kind: 'field-type', path: ['mode', 'Closed', '0'], before: 'u8', after: 'u16' },
+  ]);
+});
