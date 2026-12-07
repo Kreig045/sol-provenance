@@ -207,6 +207,7 @@ pub struct Repository {
 #[account]
 pub struct UpgradeGuardConfig {
     pub repository: Pubkey,
+    pub target_program: Pubkey,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
