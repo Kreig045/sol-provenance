@@ -204,6 +204,11 @@ pub struct Repository {
     pub bump: u8,
 }
 
+#[account]
+pub struct UpgradeGuardConfig {
+    pub repository: Pubkey,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
 pub struct ReleaseAttestation {
     pub merkle_root: [u8; 32],
