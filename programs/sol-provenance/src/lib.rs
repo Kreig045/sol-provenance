@@ -205,6 +205,7 @@ pub struct Repository {
 }
 
 #[account]
+#[derive(InitSpace)]
 pub struct UpgradeGuardConfig {
     pub repository: Pubkey,
     pub target_program: Pubkey,
