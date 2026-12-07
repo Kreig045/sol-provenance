@@ -15,6 +15,7 @@ const MAX_MAINTAINERS: usize = 16;
 const MAX_AI_BPS: u16 = 10_000;
 const REPOSITORY_SEED: &[u8] = b"repo";
 const RELEASE_SEED: &[u8] = b"release";
+const UPGRADE_GUARD_CONFIG_SEED: &[u8] = b"upgrade-guard-config";
 
 #[program]
 pub mod sol_provenance {
@@ -209,6 +210,19 @@ pub struct Repository {
 pub struct UpgradeGuardConfig {
     pub repository: Pubkey,
     pub target_program: Pubkey,
+}
+
+impl UpgradeGuardConfig {
+    pub fn derive_address(repository: &Pubkey, target_program: &Pubkey) -> (Pubkey, u8) {
+        Pubkey::find_program_address(
+            &[
+                UPGRADE_GUARD_CONFIG_SEED,
+                repository.as_ref(),
+                target_program.as_ref(),
+            ],
+            &ID,
+        )
+    }
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
