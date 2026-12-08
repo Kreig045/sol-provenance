@@ -8,7 +8,7 @@ use anchor_lang::{system_program, AccountDeserialize, InstructionData, ToAccount
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
     accounts, instruction, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError, Release,
-    ReleaseAttestation, Repository, Revocation, ID,
+    ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -22,6 +22,7 @@ const ANCHOR_SLOT: u64 = 42;
 const REVOCATION_SLOT: u64 = 43;
 const ANCHOR_TIMESTAMP: i64 = 1_790_000_000;
 const REPOSITORY_BYTES: usize = 730;
+const UPGRADE_GUARD_CONFIG_BYTES: usize = 72;
 const RELEASE_BYTES: usize = 167;
 const REVOCATION_BYTES: usize = 80;
 
@@ -353,6 +354,50 @@ fn validates_repository_id_hash_maintainers_and_threshold() {
         read_account::<Repository>(&svm, repository, REPOSITORY_BYTES).repo_id,
         longest_id
     );
+}
+
+#[test]
+fn only_repository_authority_can_initialize_upgrade_guard_config() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let maintainer = fund_signer(&mut svm);
+    let (repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("upgrade-config", vec![maintainer.pubkey()], 1),
+    );
+    initialized.unwrap();
+    let target = load_upgrade_target(&mut svm, repository);
+    let (config, _) = UpgradeGuardConfig::derive_address(&repository, &target.program);
+    let init_accounts = |authority| accounts::InitUpgradeGuardConfig {
+        authority,
+        repository,
+        target_program: target.program,
+        config,
+        system_program: system_program::ID,
+    };
+
+    assert_program_error(
+        send(
+            &mut svm,
+            &maintainer,
+            init_accounts(maintainer.pubkey()),
+            instruction::InitUpgradeGuardConfig {},
+        ),
+        ErrorCode::ConstraintHasOne as u32,
+    );
+    assert!(svm.get_account(&config).is_none());
+
+    send(
+        &mut svm,
+        &authority,
+        init_accounts(authority.pubkey()),
+        instruction::InitUpgradeGuardConfig {},
+    )
+    .unwrap();
+    let settings = read_account::<UpgradeGuardConfig>(&svm, config, UPGRADE_GUARD_CONFIG_BYTES);
+    assert_eq!(settings.repository, repository);
+    assert_eq!(settings.target_program, target.program);
 }
 
 #[test]

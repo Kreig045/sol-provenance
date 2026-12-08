@@ -44,6 +44,11 @@ pub mod sol_provenance {
         Ok(())
     }
 
+    pub fn init_upgrade_guard_config(ctx: Context<InitUpgradeGuardConfig>) -> Result<()> {
+        ctx.accounts.initialize();
+        Ok(())
+    }
+
     pub fn anchor_release(
         ctx: Context<AnchorRelease>,
         release_index: u64,
