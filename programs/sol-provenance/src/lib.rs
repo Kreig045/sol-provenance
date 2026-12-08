@@ -145,6 +145,7 @@ pub struct InitUpgradeGuardConfig<'info> {
     #[account(
         seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
         bump = repository.bump,
+        has_one = authority,
     )]
     pub repository: Account<'info, Repository>,
     /// CHECK: The target is an executable owned by the upgradeable loader.
