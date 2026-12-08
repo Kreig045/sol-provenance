@@ -172,6 +172,7 @@ impl InitUpgradeGuardConfig<'_> {
         self.config.set_inner(UpgradeGuardConfig {
             repository: self.repository.key(),
             target_program: self.target_program.key(),
+            maintainers: Vec::new(),
         });
     }
 }
@@ -249,6 +250,8 @@ pub struct Repository {
 pub struct UpgradeGuardConfig {
     pub repository: Pubkey,
     pub target_program: Pubkey,
+    #[max_len(MAX_MAINTAINERS)]
+    pub maintainers: Vec<Pubkey>,
 }
 
 impl UpgradeGuardConfig {
