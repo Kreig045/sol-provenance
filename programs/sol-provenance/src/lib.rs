@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::bpf_loader_upgradeable as loader;
 use anchor_lang::system_program;
 use solana_sha256_hasher::hash;
 
@@ -134,6 +135,29 @@ pub struct InitRepo<'info> {
         bump,
     )]
     pub repository: Account<'info, Repository>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct InitUpgradeGuardConfig<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+    )]
+    pub repository: Account<'info, Repository>,
+    /// CHECK: The target is an executable owned by the upgradeable loader.
+    #[account(executable, owner = loader::ID)]
+    pub target_program: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = authority,
+        space = UpgradeGuardConfig::DISCRIMINATOR.len() + UpgradeGuardConfig::INIT_SPACE,
+        seeds = [UPGRADE_GUARD_CONFIG_SEED, repository.key().as_ref(), target_program.key().as_ref()],
+        bump,
+    )]
+    pub config: Account<'info, UpgradeGuardConfig>,
     pub system_program: Program<'info, System>,
 }
 
