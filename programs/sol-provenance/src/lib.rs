@@ -161,6 +161,15 @@ pub struct InitUpgradeGuardConfig<'info> {
     pub system_program: Program<'info, System>,
 }
 
+impl InitUpgradeGuardConfig<'_> {
+    pub fn initialize(&mut self) {
+        self.config.set_inner(UpgradeGuardConfig {
+            repository: self.repository.key(),
+            target_program: self.target_program.key(),
+        });
+    }
+}
+
 #[derive(Accounts)]
 #[instruction(release_index: u64)]
 pub struct AnchorRelease<'info> {
