@@ -398,7 +398,7 @@ fn only_repository_authority_can_initialize_upgrade_guard_config() {
     let settings = read_account::<UpgradeGuardConfig>(&svm, config, UPGRADE_GUARD_CONFIG_BYTES);
     assert_eq!(settings.repository, repository);
     assert_eq!(settings.target_program, target.program);
-    assert!(settings.maintainers.is_empty());
+    assert_eq!(settings.maintainers, vec![maintainer.pubkey()]);
 }
 
 #[test]
