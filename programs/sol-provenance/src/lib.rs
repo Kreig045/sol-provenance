@@ -174,7 +174,7 @@ pub struct InitUpgradeGuardConfig<'info> {
 impl InitUpgradeGuardConfig<'_> {
     pub fn initialize(&mut self) -> Result<()> {
         let threshold = self.repository.threshold;
-        validate_threshold(threshold, self.repository.maintainers.len())?;
+        validate_maintainers(&self.repository.maintainers, threshold)?;
         self.config.set_inner(UpgradeGuardConfig {
             repository: self.repository.key(),
             target_program: self.target_program.key(),
