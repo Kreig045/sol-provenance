@@ -45,8 +45,7 @@ pub mod sol_provenance {
     }
 
     pub fn init_upgrade_guard_config(ctx: Context<InitUpgradeGuardConfig>) -> Result<()> {
-        ctx.accounts.initialize();
-        Ok(())
+        ctx.accounts.initialize()
     }
 
     pub fn anchor_release(
@@ -113,10 +112,7 @@ fn validate_maintainers(maintainers: &[Pubkey], threshold: u8) -> Result<()> {
         !maintainers.is_empty() && maintainers.len() <= MAX_MAINTAINERS,
         ProvenanceError::InvalidMaintainerCount
     );
-    require!(
-        threshold > 0 && usize::from(threshold) <= maintainers.len(),
-        ProvenanceError::InvalidThreshold
-    );
+    validate_threshold(threshold, maintainers.len())?;
     for (index, maintainer) in maintainers.iter().enumerate() {
         require_keys_neq!(*maintainer, Pubkey::default(), ProvenanceError::InvalidKey);
         require!(
@@ -124,6 +120,14 @@ fn validate_maintainers(maintainers: &[Pubkey], threshold: u8) -> Result<()> {
             ProvenanceError::DuplicateMaintainer
         );
     }
+    Ok(())
+}
+
+fn validate_threshold(threshold: u8, maintainer_count: usize) -> Result<()> {
+    require!(
+        threshold > 0 && usize::from(threshold) <= maintainer_count,
+        ProvenanceError::InvalidThreshold
+    );
     Ok(())
 }
 
@@ -168,12 +172,16 @@ pub struct InitUpgradeGuardConfig<'info> {
 }
 
 impl InitUpgradeGuardConfig<'_> {
-    pub fn initialize(&mut self) {
+    pub fn initialize(&mut self) -> Result<()> {
+        let threshold = self.repository.threshold;
+        validate_threshold(threshold, self.repository.maintainers.len())?;
         self.config.set_inner(UpgradeGuardConfig {
             repository: self.repository.key(),
             target_program: self.target_program.key(),
             maintainers: self.repository.maintainers.clone(),
+            threshold,
         });
+        Ok(())
     }
 }
 
@@ -252,6 +260,7 @@ pub struct UpgradeGuardConfig {
     pub target_program: Pubkey,
     #[max_len(MAX_MAINTAINERS)]
     pub maintainers: Vec<Pubkey>,
+    pub threshold: u8,
 }
 
 impl UpgradeGuardConfig {

@@ -4,7 +4,9 @@ use anchor_lang::solana_program::{
     bpf_loader_upgradeable::{self as loader, UpgradeableLoaderState},
     sysvar,
 };
-use anchor_lang::{system_program, AccountDeserialize, InstructionData, ToAccountMetas};
+use anchor_lang::{
+    system_program, AccountDeserialize, AccountSerialize, InstructionData, ToAccountMetas,
+};
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
     accounts, instruction, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError, Release,
@@ -22,7 +24,7 @@ const ANCHOR_SLOT: u64 = 42;
 const REVOCATION_SLOT: u64 = 43;
 const ANCHOR_TIMESTAMP: i64 = 1_790_000_000;
 const REPOSITORY_BYTES: usize = 730;
-const UPGRADE_GUARD_CONFIG_BYTES: usize = 588;
+const UPGRADE_GUARD_CONFIG_BYTES: usize = 589;
 const RELEASE_BYTES: usize = 167;
 const REVOCATION_BYTES: usize = 80;
 
@@ -399,6 +401,49 @@ fn only_repository_authority_can_initialize_upgrade_guard_config() {
     assert_eq!(settings.repository, repository);
     assert_eq!(settings.target_program, target.program);
     assert_eq!(settings.maintainers, vec![maintainer.pubkey()]);
+    assert_eq!(settings.threshold, 1);
+}
+
+#[test]
+fn rejects_invalid_threshold_when_initializing_upgrade_guard_config() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let (repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("invalid-upgrade-threshold", vec![authority.pubkey()], 1),
+    );
+    initialized.unwrap();
+    let target = load_upgrade_target(&mut svm, repository);
+    let (config, _) = UpgradeGuardConfig::derive_address(&repository, &target.program);
+    let mut repository_settings = read_account::<Repository>(&svm, repository, REPOSITORY_BYTES);
+    let mut repository_account = svm.get_account(&repository).unwrap();
+
+    for invalid_threshold in [0, 2] {
+        repository_settings.threshold = invalid_threshold;
+        repository_settings
+            .try_serialize(&mut repository_account.data.as_mut_slice())
+            .unwrap();
+        svm.set_account(repository, repository_account.clone())
+            .unwrap();
+
+        assert_program_error(
+            send(
+                &mut svm,
+                &authority,
+                accounts::InitUpgradeGuardConfig {
+                    authority: authority.pubkey(),
+                    repository,
+                    target_program: target.program,
+                    config,
+                    system_program: system_program::ID,
+                },
+                instruction::InitUpgradeGuardConfig {},
+            ),
+            ProvenanceError::InvalidThreshold,
+        );
+        assert!(svm.get_account(&config).is_none());
+    }
 }
 
 #[test]
