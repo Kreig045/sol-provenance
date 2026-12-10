@@ -405,13 +405,13 @@ fn only_repository_authority_can_initialize_upgrade_guard_config() {
 }
 
 #[test]
-fn rejects_invalid_threshold_when_initializing_upgrade_guard_config() {
+fn rejects_invalid_voting_settings_when_initializing_upgrade_guard_config() {
     let mut svm = load_program();
     let authority = fund_signer(&mut svm);
     let (repository, initialized) = initialize_repository(
         &mut svm,
         &authority,
-        repository_configuration("invalid-upgrade-threshold", vec![authority.pubkey()], 1),
+        repository_configuration("invalid-upgrade-settings", vec![authority.pubkey()], 1),
     );
     initialized.unwrap();
     let target = load_upgrade_target(&mut svm, repository);
@@ -419,8 +419,14 @@ fn rejects_invalid_threshold_when_initializing_upgrade_guard_config() {
     let mut repository_settings = read_account::<Repository>(&svm, repository, REPOSITORY_BYTES);
     let mut repository_account = svm.get_account(&repository).unwrap();
 
-    for invalid_threshold in [0, 2] {
-        repository_settings.threshold = invalid_threshold;
+    let cases = [
+        (0, 1, ProvenanceError::InvalidThreshold),
+        (2, 1, ProvenanceError::InvalidThreshold),
+        (1, 2, ProvenanceError::DuplicateMaintainer),
+    ];
+    for (threshold, key_count, error) in cases {
+        repository_settings.threshold = threshold;
+        repository_settings.maintainers = vec![authority.pubkey(); key_count];
         repository_settings
             .try_serialize(&mut repository_account.data.as_mut_slice())
             .unwrap();
@@ -440,7 +446,7 @@ fn rejects_invalid_threshold_when_initializing_upgrade_guard_config() {
                 },
                 instruction::InitUpgradeGuardConfig {},
             ),
-            ProvenanceError::InvalidThreshold,
+            error,
         );
         assert!(svm.get_account(&config).is_none());
     }
