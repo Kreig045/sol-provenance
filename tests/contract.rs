@@ -24,7 +24,7 @@ const ANCHOR_SLOT: u64 = 42;
 const REVOCATION_SLOT: u64 = 43;
 const ANCHOR_TIMESTAMP: i64 = 1_790_000_000;
 const REPOSITORY_BYTES: usize = 730;
-const UPGRADE_GUARD_CONFIG_BYTES: usize = 589;
+const UPGRADE_GUARD_CONFIG_BYTES: usize = 597;
 const RELEASE_BYTES: usize = 167;
 const REVOCATION_BYTES: usize = 80;
 
@@ -402,6 +402,7 @@ fn only_repository_authority_can_initialize_upgrade_guard_config() {
     assert_eq!(settings.target_program, target.program);
     assert_eq!(settings.maintainers, vec![maintainer.pubkey()]);
     assert_eq!(settings.threshold, 1);
+    assert_eq!(settings.version, 0);
 }
 
 #[test]

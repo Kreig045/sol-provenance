@@ -180,6 +180,7 @@ impl InitUpgradeGuardConfig<'_> {
             target_program: self.target_program.key(),
             maintainers: self.repository.maintainers.clone(),
             threshold,
+            version: 0,
         });
         Ok(())
     }
@@ -261,6 +262,7 @@ pub struct UpgradeGuardConfig {
     #[max_len(MAX_MAINTAINERS)]
     pub maintainers: Vec<Pubkey>,
     pub threshold: u8,
+    pub version: u64,
 }
 
 impl UpgradeGuardConfig {
