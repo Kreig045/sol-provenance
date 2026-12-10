@@ -355,6 +355,11 @@ pub struct Release {
 }
 
 #[account]
+pub struct ReleaseApproval {
+    pub release: Pubkey,
+}
+
+#[account]
 #[derive(InitSpace)]
 pub struct Revocation {
     pub repository: Pubkey,
