@@ -48,6 +48,16 @@ pub mod sol_provenance {
         ctx.accounts.initialize()
     }
 
+    pub fn update_upgrade_guard_config(
+        ctx: Context<UpdateUpgradeGuardConfig>,
+        maintainers: Vec<Pubkey>,
+        threshold: u8,
+    ) -> Result<()> {
+        ctx.accounts
+            .config
+            .update_voting_policy(maintainers, threshold)
+    }
+
     pub fn anchor_release(
         ctx: Context<AnchorRelease>,
         release_index: u64,
@@ -187,6 +197,24 @@ impl InitUpgradeGuardConfig<'_> {
 }
 
 #[derive(Accounts)]
+pub struct UpdateUpgradeGuardConfig<'info> {
+    pub authority: Signer<'info>,
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+        has_one = authority,
+    )]
+    pub repository: Account<'info, Repository>,
+    #[account(
+        mut,
+        seeds = [UPGRADE_GUARD_CONFIG_SEED, repository.key().as_ref(), config.target_program.as_ref()],
+        bump,
+        has_one = repository,
+    )]
+    pub config: Account<'info, UpgradeGuardConfig>,
+}
+
+#[derive(Accounts)]
 #[instruction(release_index: u64)]
 pub struct AnchorRelease<'info> {
     #[account(mut)]
@@ -266,6 +294,23 @@ pub struct UpgradeGuardConfig {
 }
 
 impl UpgradeGuardConfig {
+    fn update_voting_policy(&mut self, maintainers: Vec<Pubkey>, threshold: u8) -> Result<()> {
+        validate_maintainers(&maintainers, threshold)?;
+        let same_maintainers = maintainers.len() == self.maintainers.len()
+            && maintainers.iter().all(|key| self.maintainers.contains(key));
+        if same_maintainers && threshold == self.threshold {
+            return Ok(());
+        }
+
+        self.version = self
+            .version
+            .checked_add(1)
+            .ok_or(ProvenanceError::UpgradeGuardConfigVersionOverflow)?;
+        self.maintainers = maintainers;
+        self.threshold = threshold;
+        Ok(())
+    }
+
     pub fn derive_address(repository: &Pubkey, target_program: &Pubkey) -> (Pubkey, u8) {
         Pubkey::find_program_address(
             &[
@@ -347,4 +392,6 @@ pub enum ProvenanceError {
     EmptyMerkleRoot,
     #[msg("Declared AI share must be between 0 and 10000 basis points")]
     InvalidAiBps,
+    #[msg("Upgrade guard configuration version has reached its limit")]
+    UpgradeGuardConfigVersionOverflow,
 }

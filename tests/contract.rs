@@ -454,6 +454,84 @@ fn rejects_invalid_voting_settings_when_initializing_upgrade_guard_config() {
 }
 
 #[test]
+fn versions_upgrade_guard_config_when_voting_policy_changes() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let maintainer = fund_signer(&mut svm);
+    let initial_maintainers = vec![maintainer.pubkey()];
+    let (repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("upgrade-config-version", initial_maintainers.clone(), 1),
+    );
+    initialized.unwrap();
+    let target = load_upgrade_target(&mut svm, repository);
+    let (config, _) = UpgradeGuardConfig::derive_address(&repository, &target.program);
+    send(
+        &mut svm,
+        &authority,
+        accounts::InitUpgradeGuardConfig {
+            authority: authority.pubkey(),
+            repository,
+            target_program: target.program,
+            config,
+            system_program: system_program::ID,
+        },
+        instruction::InitUpgradeGuardConfig {},
+    )
+    .unwrap();
+
+    let update_policy = |svm: &mut LiteSVM, signer: &Keypair, maintainers, threshold| {
+        send(
+            svm,
+            signer,
+            accounts::UpdateUpgradeGuardConfig {
+                authority: signer.pubkey(),
+                repository,
+                config,
+            },
+            instruction::UpdateUpgradeGuardConfig {
+                maintainers,
+                threshold,
+            },
+        )
+    };
+    let read_settings =
+        |svm: &LiteSVM| read_account::<UpgradeGuardConfig>(svm, config, UPGRADE_GUARD_CONFIG_BYTES);
+    let new_maintainer = Pubkey::new_unique();
+    let updated_maintainers = vec![maintainer.pubkey(), new_maintainer];
+    assert_program_error(
+        update_policy(&mut svm, &maintainer, updated_maintainers.clone(), 1),
+        ErrorCode::ConstraintHasOne as u32,
+    );
+    assert_program_error(
+        update_policy(&mut svm, &authority, updated_maintainers.clone(), 3),
+        ProvenanceError::InvalidThreshold,
+    );
+    let settings = read_settings(&svm);
+    assert_eq!(settings.version, 0);
+    assert_eq!(settings.maintainers, initial_maintainers);
+    assert_eq!(settings.threshold, 1);
+
+    update_policy(&mut svm, &authority, updated_maintainers.clone(), 1).unwrap();
+    let settings = read_settings(&svm);
+    assert_eq!(settings.version, 1);
+    assert_eq!(settings.maintainers, updated_maintainers);
+    assert_eq!(settings.threshold, 1);
+
+    update_policy(&mut svm, &authority, updated_maintainers.clone(), 2).unwrap();
+    let settings = read_settings(&svm);
+    assert_eq!(settings.version, 2);
+    assert_eq!(settings.threshold, 2);
+
+    let reordered_maintainers = vec![new_maintainer, maintainer.pubkey()];
+    update_policy(&mut svm, &authority, reordered_maintainers, 2).unwrap();
+    let settings = read_settings(&svm);
+    assert_eq!(settings.version, 2);
+    assert_eq!(settings.maintainers, updated_maintainers);
+}
+
+#[test]
 fn rejects_wrong_signers_addresses_indices_and_invalid_attestations() {
     let mut svm = load_program();
     let authority = fund_signer(&mut svm);
