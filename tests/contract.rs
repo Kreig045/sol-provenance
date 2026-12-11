@@ -558,7 +558,7 @@ fn derives_release_approval_address_and_size() {
     );
     assert_eq!(
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
-        48
+        80
     );
 }
 

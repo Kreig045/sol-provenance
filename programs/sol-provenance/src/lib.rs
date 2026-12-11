@@ -375,6 +375,7 @@ pub struct Release {
 pub struct ReleaseApproval {
     pub release: Pubkey,
     pub config_version: u64,
+    pub target_program: Pubkey,
 }
 
 impl ReleaseApproval {
