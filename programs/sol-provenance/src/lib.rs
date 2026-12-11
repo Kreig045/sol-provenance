@@ -17,6 +17,7 @@ const MAX_AI_BPS: u16 = 10_000;
 const REPOSITORY_SEED: &[u8] = b"repo";
 const RELEASE_SEED: &[u8] = b"release";
 const UPGRADE_GUARD_CONFIG_SEED: &[u8] = b"upgrade-guard-config";
+const RELEASE_APPROVAL_SEED: &[u8] = b"release-approval";
 
 #[program]
 pub mod sol_provenance {
@@ -355,9 +356,24 @@ pub struct Release {
 }
 
 #[account]
+#[derive(InitSpace)]
 pub struct ReleaseApproval {
     pub release: Pubkey,
     pub config_version: u64,
+}
+
+impl ReleaseApproval {
+    pub fn derive_address(config: &Pubkey, release: &Pubkey, config_version: u64) -> (Pubkey, u8) {
+        Pubkey::find_program_address(
+            &[
+                RELEASE_APPROVAL_SEED,
+                config.as_ref(),
+                release.as_ref(),
+                &config_version.to_le_bytes(),
+            ],
+            &ID,
+        )
+    }
 }
 
 #[account]

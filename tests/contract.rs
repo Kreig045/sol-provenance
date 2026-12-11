@@ -5,12 +5,13 @@ use anchor_lang::solana_program::{
     sysvar,
 };
 use anchor_lang::{
-    system_program, AccountDeserialize, AccountSerialize, InstructionData, ToAccountMetas,
+    system_program, AccountDeserialize, AccountSerialize, Discriminator, InstructionData, Space,
+    ToAccountMetas,
 };
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
     accounts, instruction, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError, Release,
-    ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
+    ReleaseApproval, ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -529,6 +530,35 @@ fn versions_upgrade_guard_config_when_voting_policy_changes() {
     let settings = read_settings(&svm);
     assert_eq!(settings.version, 2);
     assert_eq!(settings.maintainers, updated_maintainers);
+}
+
+#[test]
+fn derives_release_approval_address_and_size() {
+    let config = Pubkey::new_unique();
+    let release = Pubkey::new_unique();
+    let config_version = 0x0102_0304_0506_0708;
+    let expected_address = Pubkey::find_program_address(
+        &[
+            b"release-approval",
+            config.as_ref(),
+            release.as_ref(),
+            &[8, 7, 6, 5, 4, 3, 2, 1],
+        ],
+        &ID,
+    );
+
+    assert_eq!(
+        ReleaseApproval::derive_address(&config, &release, config_version),
+        expected_address
+    );
+    assert_ne!(
+        ReleaseApproval::derive_address(&config, &release, config_version + 1).0,
+        expected_address.0
+    );
+    assert_eq!(
+        ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
+        48
+    );
 }
 
 #[test]
