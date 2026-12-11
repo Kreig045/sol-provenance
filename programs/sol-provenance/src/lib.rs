@@ -357,6 +357,7 @@ pub struct Release {
 #[account]
 pub struct ReleaseApproval {
     pub release: Pubkey,
+    pub config_version: u64,
 }
 
 #[account]
