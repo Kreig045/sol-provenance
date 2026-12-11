@@ -249,6 +249,16 @@ pub struct AnchorRelease<'info> {
 
 #[derive(Accounts)]
 pub struct ApproveRelease<'info> {
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+    )]
+    pub repository: Account<'info, Repository>,
+    #[account(
+        seeds = [RELEASE_SEED, release.repository.as_ref(), release.release_index.to_le_bytes().as_ref()],
+        bump,
+        has_one = repository,
+    )]
     pub release: Account<'info, Release>,
 }
 

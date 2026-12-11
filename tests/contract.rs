@@ -1,17 +1,18 @@
 use anchor_lang::error::ErrorCode;
-use anchor_lang::prelude::{Clock, Pubkey, Rent};
+use anchor_lang::prelude::{AccountInfo, Clock, Pubkey, Rent};
 use anchor_lang::solana_program::{
     bpf_loader_upgradeable::{self as loader, UpgradeableLoaderState},
+    program_error::ProgramError,
     sysvar,
 };
 use anchor_lang::{
-    system_program, AccountDeserialize, AccountSerialize, Discriminator, InstructionData, Space,
-    ToAccountMetas,
+    system_program, AccountDeserialize, AccountSerialize, Accounts, Discriminator, InstructionData,
+    Space, ToAccountMetas,
 };
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
-    accounts, instruction, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError, Release,
-    ReleaseApproval, ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
+    accounts, instruction, ApproveRelease, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError,
+    Release, ReleaseApproval, ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -559,6 +560,62 @@ fn derives_release_approval_address_and_size() {
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
         48
     );
+}
+
+#[test]
+fn rejects_approval_for_a_release_from_another_repository() {
+    let mut svm = load_program();
+    let authority = fund_signer(&mut svm);
+    let authority_key = authority.pubkey();
+    let (repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("release-repository", vec![authority_key], 1),
+    );
+    initialized.unwrap();
+    let (other_repository, initialized) = initialize_repository(
+        &mut svm,
+        &authority,
+        repository_configuration("other-repository", vec![authority_key], 1),
+    );
+    initialized.unwrap();
+
+    let release_accounts = build_release_accounts(repository, authority_key, 0);
+    let release = release_accounts.release;
+    send(
+        &mut svm,
+        &authority,
+        release_accounts,
+        instruction::AnchorRelease {
+            release_index: 0,
+            attestation: build_attestation(),
+        },
+    )
+    .unwrap();
+
+    let mut release_account = svm.get_account(&release).unwrap();
+    let cases = [
+        (repository, Ok(())),
+        (
+            other_repository,
+            Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
+        ),
+    ];
+    for (repository, expected) in cases {
+        let mut repository_account = svm.get_account(&repository).unwrap();
+        let account_infos = [
+            AccountInfo::from((&repository, &mut repository_account)),
+            AccountInfo::from((&release, &mut release_account)),
+        ];
+        let result = ApproveRelease::try_accounts(
+            &ID,
+            &mut account_infos.as_slice(),
+            &[],
+            &mut Default::default(),
+            &mut Default::default(),
+        );
+        assert_eq!(result.map(|_| ()).map_err(ProgramError::from), expected);
+    }
 }
 
 #[test]
