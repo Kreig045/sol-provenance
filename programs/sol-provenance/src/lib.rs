@@ -248,6 +248,11 @@ pub struct AnchorRelease<'info> {
 }
 
 #[derive(Accounts)]
+pub struct ApproveRelease<'info> {
+    pub release: Account<'info, Release>,
+}
+
+#[derive(Accounts)]
 #[instruction(revoked_key: Pubkey)]
 pub struct RevokeKey<'info> {
     #[account(mut)]
