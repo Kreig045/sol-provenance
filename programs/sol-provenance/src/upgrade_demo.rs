@@ -189,7 +189,7 @@ fn loader_state(data: &[u8]) -> Result<UpgradeableLoaderState> {
     bincode::deserialize(data).map_err(|_| error!(DemoUpgradeError::InvalidLoaderState))
 }
 
-fn deployment_slot(
+pub(super) fn deployment_slot(
     target_program: &UncheckedAccount<'_>,
     program_data: &UncheckedAccount<'_>,
     authority: Pubkey,
