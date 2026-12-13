@@ -393,6 +393,7 @@ pub struct ReleaseApproval {
     pub program_data: Pubkey,
     pub deployment_slot: u64,
     pub executable_hash: [u8; 32],
+    pub executable_len: u32,
 }
 
 impl ReleaseApproval {
