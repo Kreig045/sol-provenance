@@ -178,7 +178,7 @@ impl ExecuteDemoUpgrade<'_> {
     }
 }
 
-fn approved_hash(release: &Release) -> Result<[u8; 32]> {
+pub(super) fn approved_hash(release: &Release) -> Result<[u8; 32]> {
     release
         .attestation
         .artifact_hash
