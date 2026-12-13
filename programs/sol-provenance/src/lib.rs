@@ -261,6 +261,19 @@ pub struct ApproveRelease<'info> {
         constraint = release.attestation.artifact_hash.is_some() @ DemoUpgradeError::MissingArtifact,
     )]
     pub release: Account<'info, Release>,
+    #[account(
+        seeds = [UPGRADE_GUARD_CONFIG_SEED, repository.key().as_ref(), config.target_program.as_ref()],
+        bump,
+        has_one = repository,
+        has_one = target_program,
+    )]
+    pub config: Account<'info, UpgradeGuardConfig>,
+    /// CHECK: The executable is bound to the guard configuration.
+    #[account(executable, owner = loader::ID)]
+    pub target_program: UncheckedAccount<'info>,
+    /// CHECK: The address is derived for this executable under loader-v3.
+    #[account(address = loader::get_program_data_address(&target_program.key()), owner = loader::ID)]
+    pub program_data: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]

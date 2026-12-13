@@ -563,7 +563,7 @@ fn derives_release_approval_address_and_size() {
 }
 
 #[test]
-fn checks_release_repository_and_artifact_for_approval() {
+fn validates_release_approval_accounts() {
     let mut svm = load_program();
     let authority = fund_signer(&mut svm);
     let authority_key = authority.pubkey();
@@ -597,28 +597,75 @@ fn checks_release_repository_and_artifact_for_approval() {
         .unwrap();
     }
 
+    let target = load_upgrade_target(&mut svm, repository);
+    let other_target = load_upgrade_target(&mut svm, repository);
+    let (config, _) = UpgradeGuardConfig::derive_address(&repository, &target.program);
+    send(
+        &mut svm,
+        &authority,
+        accounts::InitUpgradeGuardConfig {
+            authority: authority_key,
+            repository,
+            target_program: target.program,
+            config,
+            system_program: system_program::ID,
+        },
+        instruction::InitUpgradeGuardConfig {},
+    )
+    .unwrap();
+
+    let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
     let cases = [
-        (repository, release, Ok(())),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            Ok(()),
+        ),
         (
             other_repository,
             release,
+            target.program,
+            target.program_data,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
             repository,
             release_address(&repository, 1),
+            target.program,
+            target.program_data,
             Err(ProgramError::Custom(
                 DemoUpgradeError::MissingArtifact.into(),
             )),
         ),
+        (
+            repository,
+            release,
+            other_target.program,
+            other_target.program_data,
+            Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
+        ),
+        (
+            repository,
+            release,
+            target.program,
+            other_target.program_data,
+            Err(ProgramError::Custom(ErrorCode::ConstraintAddress as u32)),
+        ),
     ];
-    for (repository, release, expected) in cases {
+    for (repository, release, target_program, program_data, expected) in cases {
         let mut repository_account = svm.get_account(&repository).unwrap();
         let mut release_account = svm.get_account(&release).unwrap();
+        let mut target_account = svm.get_account(&target_program).unwrap();
+        let mut program_data_account = svm.get_account(&program_data).unwrap();
         let account_infos = [
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
+            AccountInfo::from((&config, &mut config_account)),
+            AccountInfo::from((&target_program, &mut target_account)),
+            AccountInfo::from((&program_data, &mut program_data_account)),
         ];
         let result = ApproveRelease::try_accounts(
             &ID,
