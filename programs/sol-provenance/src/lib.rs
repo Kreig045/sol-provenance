@@ -258,6 +258,7 @@ pub struct ApproveRelease<'info> {
         seeds = [RELEASE_SEED, release.repository.as_ref(), release.release_index.to_le_bytes().as_ref()],
         bump,
         has_one = repository,
+        constraint = release.attestation.artifact_hash.is_some() @ DemoUpgradeError::MissingArtifact,
     )]
     pub release: Account<'info, Release>,
 }

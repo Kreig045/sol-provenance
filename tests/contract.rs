@@ -563,7 +563,7 @@ fn derives_release_approval_address_and_size() {
 }
 
 #[test]
-fn rejects_approval_for_a_release_from_another_repository() {
+fn checks_release_repository_and_artifact_for_approval() {
     let mut svm = load_program();
     let authority = fund_signer(&mut svm);
     let authority_key = authority.pubkey();
@@ -580,29 +580,42 @@ fn rejects_approval_for_a_release_from_another_repository() {
     );
     initialized.unwrap();
 
-    let release_accounts = build_release_accounts(repository, authority_key, 0);
-    let release = release_accounts.release;
-    send(
-        &mut svm,
-        &authority,
-        release_accounts,
-        instruction::AnchorRelease {
-            release_index: 0,
-            attestation: build_attestation(),
-        },
-    )
-    .unwrap();
+    let attestation = build_attestation();
+    for (release_index, artifact_hash) in [(0, attestation.artifact_hash), (1, None)] {
+        send(
+            &mut svm,
+            &authority,
+            build_release_accounts(repository, authority_key, release_index),
+            instruction::AnchorRelease {
+                release_index,
+                attestation: ReleaseAttestation {
+                    artifact_hash,
+                    ..attestation.clone()
+                },
+            },
+        )
+        .unwrap();
+    }
 
-    let mut release_account = svm.get_account(&release).unwrap();
+    let release = release_address(&repository, 0);
     let cases = [
-        (repository, Ok(())),
+        (repository, release, Ok(())),
         (
             other_repository,
+            release,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
+        (
+            repository,
+            release_address(&repository, 1),
+            Err(ProgramError::Custom(
+                DemoUpgradeError::MissingArtifact.into(),
+            )),
+        ),
     ];
-    for (repository, expected) in cases {
+    for (repository, release, expected) in cases {
         let mut repository_account = svm.get_account(&repository).unwrap();
+        let mut release_account = svm.get_account(&release).unwrap();
         let account_infos = [
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
