@@ -616,12 +616,14 @@ fn validates_release_approval_accounts() {
 
     let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
+    let valid_length = target.executable_len;
     let cases = [
         (
             repository,
             release,
             target.program,
             target.program_data,
+            valid_length,
             Ok(()),
         ),
         (
@@ -629,6 +631,7 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             target.program_data,
+            valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -636,6 +639,7 @@ fn validates_release_approval_accounts() {
             release_address(&repository, 1),
             target.program,
             target.program_data,
+            valid_length,
             Err(ProgramError::Custom(
                 DemoUpgradeError::MissingArtifact.into(),
             )),
@@ -645,6 +649,7 @@ fn validates_release_approval_accounts() {
             release,
             other_target.program,
             other_target.program_data,
+            valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -652,10 +657,21 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             other_target.program_data,
+            valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintAddress as u32)),
         ),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            0,
+            Err(ProgramError::Custom(
+                DemoUpgradeError::InvalidExecutableLength.into(),
+            )),
+        ),
     ];
-    for (repository, release, target_program, program_data, expected) in cases {
+    for (repository, release, target_program, program_data, executable_len, expected) in cases {
         let mut repository_account = svm.get_account(&repository).unwrap();
         let mut release_account = svm.get_account(&release).unwrap();
         let mut target_account = svm.get_account(&target_program).unwrap();
@@ -670,7 +686,7 @@ fn validates_release_approval_accounts() {
         let result = ApproveRelease::try_accounts(
             &ID,
             &mut account_infos.as_slice(),
-            &[],
+            &executable_len.to_le_bytes(),
             &mut Default::default(),
             &mut Default::default(),
         );

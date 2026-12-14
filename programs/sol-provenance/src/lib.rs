@@ -248,6 +248,7 @@ pub struct AnchorRelease<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction(executable_len: u32)]
 pub struct ApproveRelease<'info> {
     #[account(
         seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
@@ -272,7 +273,11 @@ pub struct ApproveRelease<'info> {
     #[account(executable, owner = loader::ID)]
     pub target_program: UncheckedAccount<'info>,
     /// CHECK: The address is derived for this executable under loader-v3.
-    #[account(address = loader::get_program_data_address(&target_program.key()), owner = loader::ID)]
+    #[account(
+        address = loader::get_program_data_address(&target_program.key()),
+        owner = loader::ID,
+        constraint = executable_len > 0 @ DemoUpgradeError::InvalidExecutableLength,
+    )]
     pub program_data: UncheckedAccount<'info>,
 }
 
