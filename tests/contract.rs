@@ -616,7 +616,7 @@ fn validates_release_approval_accounts() {
 
     let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
-    let valid_length = target.executable_len;
+    let valid_length = target.executable_len - 1;
     let cases = [
         (
             repository,
@@ -624,7 +624,7 @@ fn validates_release_approval_accounts() {
             target.program,
             target.program_data,
             valid_length,
-            Ok(()),
+            Ok(valid_length),
         ),
         (
             other_repository,
@@ -690,7 +690,11 @@ fn validates_release_approval_accounts() {
             &mut Default::default(),
             &mut Default::default(),
         );
-        assert_eq!(result.map(|_| ()).map_err(ProgramError::from), expected);
+        let length = result
+            .and_then(|accounts| accounts.approval_record(executable_len, target.authority))
+            .map(|approval| approval.executable_len)
+            .map_err(ProgramError::from);
+        assert_eq!(length, expected);
     }
 }
 

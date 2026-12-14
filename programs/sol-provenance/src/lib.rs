@@ -281,6 +281,29 @@ pub struct ApproveRelease<'info> {
     pub program_data: UncheckedAccount<'info>,
 }
 
+impl ApproveRelease<'_> {
+    pub fn approval_record(
+        &self,
+        executable_len: u32,
+        expected_upgrade_authority: Pubkey,
+    ) -> Result<ReleaseApproval> {
+        let deployment_slot = upgrade_demo::deployment_slot(
+            &self.target_program,
+            &self.program_data,
+            expected_upgrade_authority,
+        )?;
+        Ok(ReleaseApproval {
+            release: self.release.key(),
+            config_version: self.config.version,
+            target_program: self.target_program.key(),
+            program_data: self.program_data.key(),
+            deployment_slot,
+            executable_hash: upgrade_demo::approved_hash(&self.release)?,
+            executable_len,
+        })
+    }
+}
+
 #[derive(Accounts)]
 #[instruction(revoked_key: Pubkey)]
 pub struct RevokeKey<'info> {
