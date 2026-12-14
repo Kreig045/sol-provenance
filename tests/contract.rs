@@ -616,6 +616,9 @@ fn validates_release_approval_accounts() {
 
     let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
+    let (approval, _) = ReleaseApproval::derive_address(&config, &release, 0);
+    let (wrong_version_approval, _) = ReleaseApproval::derive_address(&config, &release, 1);
+    let mut approval_account = svm.get_account(&authority_key).unwrap();
     let valid_length = target.executable_len - 1;
     let cases = [
         (
@@ -623,6 +626,7 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             target.program_data,
+            approval,
             valid_length,
             Ok(valid_length),
         ),
@@ -631,6 +635,7 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             target.program_data,
+            approval,
             valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
@@ -639,6 +644,7 @@ fn validates_release_approval_accounts() {
             release_address(&repository, 1),
             target.program,
             target.program_data,
+            approval,
             valid_length,
             Err(ProgramError::Custom(
                 DemoUpgradeError::MissingArtifact.into(),
@@ -649,6 +655,7 @@ fn validates_release_approval_accounts() {
             release,
             other_target.program,
             other_target.program_data,
+            approval,
             valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
@@ -657,6 +664,7 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             other_target.program_data,
+            approval,
             valid_length,
             Err(ProgramError::Custom(ErrorCode::ConstraintAddress as u32)),
         ),
@@ -665,23 +673,38 @@ fn validates_release_approval_accounts() {
             release,
             target.program,
             target.program_data,
+            approval,
             0,
             Err(ProgramError::Custom(
                 DemoUpgradeError::InvalidExecutableLength.into(),
             )),
         ),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            wrong_version_approval,
+            valid_length,
+            Err(ProgramError::Custom(ErrorCode::ConstraintSeeds as u32)),
+        ),
     ];
-    for (repository, release, target_program, program_data, executable_len, expected) in cases {
+    for (repository, release, target_program, program_data, approval, executable_len, expected) in
+        cases
+    {
         let mut repository_account = svm.get_account(&repository).unwrap();
         let mut release_account = svm.get_account(&release).unwrap();
         let mut target_account = svm.get_account(&target_program).unwrap();
         let mut program_data_account = svm.get_account(&program_data).unwrap();
+        let mut approval_info = AccountInfo::from((&approval, &mut approval_account));
+        approval_info.is_writable = true;
         let account_infos = [
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
             AccountInfo::from((&config, &mut config_account)),
             AccountInfo::from((&target_program, &mut target_account)),
             AccountInfo::from((&program_data, &mut program_data_account)),
+            approval_info,
         ];
         let result = ApproveRelease::try_accounts(
             &ID,

@@ -279,6 +279,18 @@ pub struct ApproveRelease<'info> {
         constraint = executable_len > 0 @ DemoUpgradeError::InvalidExecutableLength,
     )]
     pub program_data: UncheckedAccount<'info>,
+    /// CHECK: Seeds bind this account to the release and current guard configuration.
+    #[account(
+        mut,
+        seeds = [
+            RELEASE_APPROVAL_SEED,
+            config.key().as_ref(),
+            release.key().as_ref(),
+            &config.version.to_le_bytes(),
+        ],
+        bump,
+    )]
+    pub approval: UncheckedAccount<'info>,
 }
 
 impl ApproveRelease<'_> {
