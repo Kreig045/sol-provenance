@@ -16,6 +16,7 @@ const MAX_MAINTAINERS: usize = 16;
 const MAX_AI_BPS: u16 = 10_000;
 const REPOSITORY_SEED: &[u8] = b"repo";
 const RELEASE_SEED: &[u8] = b"release";
+const REVOCATION_SEED: &[u8] = b"revocation";
 const UPGRADE_GUARD_CONFIG_SEED: &[u8] = b"upgrade-guard-config";
 const RELEASE_APPROVAL_SEED: &[u8] = b"release-approval";
 
@@ -230,7 +231,7 @@ pub struct AnchorRelease<'info> {
     pub repository: Account<'info, Repository>,
     /// CHECK: The canonical PDA is system-owned and empty until this program records a revocation.
     #[account(
-        seeds = [b"revocation", repository.key().as_ref(), signer.key().as_ref()],
+        seeds = [REVOCATION_SEED, repository.key().as_ref(), signer.key().as_ref()],
         bump,
         constraint = *signer_revocation.owner == system_program::ID && signer_revocation.data_is_empty()
             @ ProvenanceError::RevokedSigner,
@@ -271,6 +272,14 @@ pub struct ApproveRelease<'info> {
         constraint = config.maintainers.contains(&voter.key()) @ ProvenanceError::NotMaintainer,
     )]
     pub config: Account<'info, UpgradeGuardConfig>,
+    /// CHECK: This PDA stays system-owned and empty until the voter is revoked.
+    #[account(
+        seeds = [REVOCATION_SEED, repository.key().as_ref(), voter.key().as_ref()],
+        bump,
+        constraint = *voter_revocation.owner == system_program::ID && voter_revocation.data_is_empty()
+            @ ProvenanceError::RevokedSigner,
+    )]
+    pub voter_revocation: UncheckedAccount<'info>,
     /// CHECK: The executable is bound to the guard configuration.
     #[account(executable, owner = loader::ID)]
     pub target_program: UncheckedAccount<'info>,
@@ -333,7 +342,7 @@ pub struct RevokeKey<'info> {
         init,
         payer = authority,
         space = Revocation::DISCRIMINATOR.len() + Revocation::INIT_SPACE,
-        seeds = [b"revocation", repository.key().as_ref(), revoked_key.as_ref()],
+        seeds = [REVOCATION_SEED, repository.key().as_ref(), revoked_key.as_ref()],
         bump,
     )]
     pub revocation: Account<'info, Revocation>,

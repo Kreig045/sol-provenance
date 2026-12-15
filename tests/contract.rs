@@ -615,6 +615,7 @@ fn validates_release_approval_accounts() {
     .unwrap();
 
     let guard_maintainer = fund_signer(&mut svm).pubkey();
+    let revoked_maintainer = fund_signer(&mut svm).pubkey();
     send(
         &mut svm,
         &authority,
@@ -624,11 +625,12 @@ fn validates_release_approval_accounts() {
             config,
         },
         instruction::UpdateUpgradeGuardConfig {
-            maintainers: vec![guard_maintainer],
+            maintainers: vec![guard_maintainer, revoked_maintainer],
             threshold: 1,
         },
     )
     .unwrap();
+    revoke_key(&mut svm, repository, &authority, revoked_maintainer).unwrap();
 
     let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
@@ -731,6 +733,16 @@ fn validates_release_approval_accounts() {
             (authority_key, true),
             Err(ProgramError::Custom(ProvenanceError::NotMaintainer.into())),
         ),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            approval,
+            valid_length,
+            (revoked_maintainer, true),
+            Err(ProgramError::Custom(ProvenanceError::RevokedSigner.into())),
+        ),
     ];
     for (
         repository,
@@ -752,11 +764,14 @@ fn validates_release_approval_accounts() {
         let mut voter_account = svm.get_account(&voter).unwrap();
         let mut voter_info = AccountInfo::from((&voter, &mut voter_account));
         voter_info.is_signer = signed;
+        let voter_revocation = revocation_address(&repository, &voter);
+        let mut revocation_account = svm.get_account(&voter_revocation).unwrap_or_default();
         let account_infos = [
             voter_info,
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
             AccountInfo::from((&config, &mut config_account)),
+            AccountInfo::from((&voter_revocation, &mut revocation_account)),
             AccountInfo::from((&target_program, &mut target_account)),
             AccountInfo::from((&program_data, &mut program_data_account)),
             approval_info,
