@@ -619,6 +619,7 @@ fn validates_release_approval_accounts() {
     let (approval, _) = ReleaseApproval::derive_address(&config, &release, 0);
     let (wrong_version_approval, _) = ReleaseApproval::derive_address(&config, &release, 1);
     let mut approval_account = svm.get_account(&authority_key).unwrap();
+    let mut voter_account = svm.get_account(&authority_key).unwrap();
     let valid_length = target.executable_len - 1;
     let cases = [
         (
@@ -628,6 +629,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
+            true,
             Ok(valid_length),
         ),
         (
@@ -637,6 +639,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
+            true,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -646,6 +649,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
+            true,
             Err(ProgramError::Custom(
                 DemoUpgradeError::MissingArtifact.into(),
             )),
@@ -657,6 +661,7 @@ fn validates_release_approval_accounts() {
             other_target.program_data,
             approval,
             valid_length,
+            true,
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -666,6 +671,7 @@ fn validates_release_approval_accounts() {
             other_target.program_data,
             approval,
             valid_length,
+            true,
             Err(ProgramError::Custom(ErrorCode::ConstraintAddress as u32)),
         ),
         (
@@ -675,6 +681,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             0,
+            true,
             Err(ProgramError::Custom(
                 DemoUpgradeError::InvalidExecutableLength.into(),
             )),
@@ -686,11 +693,30 @@ fn validates_release_approval_accounts() {
             target.program_data,
             wrong_version_approval,
             valid_length,
+            true,
             Err(ProgramError::Custom(ErrorCode::ConstraintSeeds as u32)),
         ),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            approval,
+            valid_length,
+            false,
+            Err(ProgramError::Custom(ErrorCode::AccountNotSigner as u32)),
+        ),
     ];
-    for (repository, release, target_program, program_data, approval, executable_len, expected) in
-        cases
+    for (
+        repository,
+        release,
+        target_program,
+        program_data,
+        approval,
+        executable_len,
+        signed,
+        expected,
+    ) in cases
     {
         let mut repository_account = svm.get_account(&repository).unwrap();
         let mut release_account = svm.get_account(&release).unwrap();
@@ -698,7 +724,10 @@ fn validates_release_approval_accounts() {
         let mut program_data_account = svm.get_account(&program_data).unwrap();
         let mut approval_info = AccountInfo::from((&approval, &mut approval_account));
         approval_info.is_writable = true;
+        let mut voter_info = AccountInfo::from((&authority_key, &mut voter_account));
+        voter_info.is_signer = signed;
         let account_infos = [
+            voter_info,
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
             AccountInfo::from((&config, &mut config_account)),

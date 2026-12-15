@@ -250,6 +250,7 @@ pub struct AnchorRelease<'info> {
 #[derive(Accounts)]
 #[instruction(executable_len: u32)]
 pub struct ApproveRelease<'info> {
+    pub voter: Signer<'info>,
     #[account(
         seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
         bump = repository.bump,
