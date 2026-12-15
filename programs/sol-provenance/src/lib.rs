@@ -268,6 +268,7 @@ pub struct ApproveRelease<'info> {
         bump,
         has_one = repository,
         has_one = target_program,
+        constraint = config.maintainers.contains(&voter.key()) @ ProvenanceError::NotMaintainer,
     )]
     pub config: Account<'info, UpgradeGuardConfig>,
     /// CHECK: The executable is bound to the guard configuration.

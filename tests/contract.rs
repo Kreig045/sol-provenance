@@ -614,12 +614,27 @@ fn validates_release_approval_accounts() {
     )
     .unwrap();
 
+    let guard_maintainer = fund_signer(&mut svm).pubkey();
+    send(
+        &mut svm,
+        &authority,
+        accounts::UpdateUpgradeGuardConfig {
+            authority: authority_key,
+            repository,
+            config,
+        },
+        instruction::UpdateUpgradeGuardConfig {
+            maintainers: vec![guard_maintainer],
+            threshold: 1,
+        },
+    )
+    .unwrap();
+
     let mut config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
-    let (approval, _) = ReleaseApproval::derive_address(&config, &release, 0);
-    let (wrong_version_approval, _) = ReleaseApproval::derive_address(&config, &release, 1);
+    let (approval, _) = ReleaseApproval::derive_address(&config, &release, 1);
+    let (wrong_version_approval, _) = ReleaseApproval::derive_address(&config, &release, 0);
     let mut approval_account = svm.get_account(&authority_key).unwrap();
-    let mut voter_account = svm.get_account(&authority_key).unwrap();
     let valid_length = target.executable_len - 1;
     let cases = [
         (
@@ -629,7 +644,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Ok(valid_length),
         ),
         (
@@ -639,7 +654,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -649,7 +664,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(
                 DemoUpgradeError::MissingArtifact.into(),
             )),
@@ -661,7 +676,7 @@ fn validates_release_approval_accounts() {
             other_target.program_data,
             approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
         ),
         (
@@ -671,7 +686,7 @@ fn validates_release_approval_accounts() {
             other_target.program_data,
             approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(ErrorCode::ConstraintAddress as u32)),
         ),
         (
@@ -681,7 +696,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             0,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(
                 DemoUpgradeError::InvalidExecutableLength.into(),
             )),
@@ -693,7 +708,7 @@ fn validates_release_approval_accounts() {
             target.program_data,
             wrong_version_approval,
             valid_length,
-            true,
+            (guard_maintainer, true),
             Err(ProgramError::Custom(ErrorCode::ConstraintSeeds as u32)),
         ),
         (
@@ -703,8 +718,18 @@ fn validates_release_approval_accounts() {
             target.program_data,
             approval,
             valid_length,
-            false,
+            (guard_maintainer, false),
             Err(ProgramError::Custom(ErrorCode::AccountNotSigner as u32)),
+        ),
+        (
+            repository,
+            release,
+            target.program,
+            target.program_data,
+            approval,
+            valid_length,
+            (authority_key, true),
+            Err(ProgramError::Custom(ProvenanceError::NotMaintainer.into())),
         ),
     ];
     for (
@@ -714,7 +739,7 @@ fn validates_release_approval_accounts() {
         program_data,
         approval,
         executable_len,
-        signed,
+        (voter, signed),
         expected,
     ) in cases
     {
@@ -724,7 +749,8 @@ fn validates_release_approval_accounts() {
         let mut program_data_account = svm.get_account(&program_data).unwrap();
         let mut approval_info = AccountInfo::from((&approval, &mut approval_account));
         approval_info.is_writable = true;
-        let mut voter_info = AccountInfo::from((&authority_key, &mut voter_account));
+        let mut voter_account = svm.get_account(&voter).unwrap();
+        let mut voter_info = AccountInfo::from((&voter, &mut voter_account));
         voter_info.is_signer = signed;
         let account_infos = [
             voter_info,
