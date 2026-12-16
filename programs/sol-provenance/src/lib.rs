@@ -321,6 +321,7 @@ impl ApproveRelease<'_> {
             deployment_slot,
             executable_hash: upgrade_demo::approved_hash(&self.release)?,
             executable_len,
+            voters: Vec::new(),
         })
     }
 }
@@ -443,6 +444,8 @@ pub struct ReleaseApproval {
     pub deployment_slot: u64,
     pub executable_hash: [u8; 32],
     pub executable_len: u32,
+    #[max_len(MAX_MAINTAINERS)]
+    pub voters: Vec<Pubkey>,
 }
 
 impl ReleaseApproval {

@@ -558,7 +558,7 @@ fn derives_release_approval_address_and_size() {
     );
     assert_eq!(
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
-        156
+        672
     );
 }
 
@@ -785,7 +785,10 @@ fn validates_release_approval_accounts() {
         );
         let length = result
             .and_then(|accounts| accounts.approval_record(executable_len, target.authority))
-            .map(|approval| approval.executable_len)
+            .map(|approval| {
+                assert!(approval.voters.is_empty());
+                approval.executable_len
+            })
             .map_err(ProgramError::from);
         assert_eq!(length, expected);
     }
