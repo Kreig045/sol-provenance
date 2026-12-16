@@ -789,6 +789,30 @@ fn validates_release_approval_accounts() {
             .map_err(ProgramError::from);
         assert_eq!(length, expected);
     }
+
+    let voters = [guard_maintainer, revoked_maintainer];
+    let clear_address = revocation_address(&repository, &guard_maintainer);
+    let revoked_address = revocation_address(&repository, &revoked_maintainer);
+    let mut clear_account = svm.get_account(&clear_address).unwrap_or_default();
+    let mut revoked_account = svm.get_account(&revoked_address).unwrap();
+    let mut revocations = [
+        AccountInfo::from((&clear_address, &mut clear_account)),
+        AccountInfo::from((&revoked_address, &mut revoked_account)),
+    ];
+    assert_eq!(
+        Revocation::unrevoked_voters(&repository, &voters, &revocations).unwrap(),
+        [guard_maintainer]
+    );
+
+    let missing = Revocation::unrevoked_voters(&repository, &voters, &revocations[..1]);
+    revocations.swap(0, 1);
+    let wrong_order = Revocation::unrevoked_voters(&repository, &voters, &revocations);
+    for result in [missing, wrong_order] {
+        assert_eq!(
+            ProgramError::from(result.unwrap_err()),
+            ProgramError::Custom(ProvenanceError::InvalidVoteRevocations.into())
+        );
+    }
 }
 
 #[test]

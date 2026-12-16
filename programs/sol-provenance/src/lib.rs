@@ -233,8 +233,7 @@ pub struct AnchorRelease<'info> {
     #[account(
         seeds = [REVOCATION_SEED, repository.key().as_ref(), signer.key().as_ref()],
         bump,
-        constraint = *signer_revocation.owner == system_program::ID && signer_revocation.data_is_empty()
-            @ ProvenanceError::RevokedSigner,
+        constraint = Revocation::is_clear(&signer_revocation) @ ProvenanceError::RevokedSigner,
     )]
     pub signer_revocation: UncheckedAccount<'info>,
     #[account(
@@ -276,8 +275,7 @@ pub struct ApproveRelease<'info> {
     #[account(
         seeds = [REVOCATION_SEED, repository.key().as_ref(), voter.key().as_ref()],
         bump,
-        constraint = *voter_revocation.owner == system_program::ID && voter_revocation.data_is_empty()
-            @ ProvenanceError::RevokedSigner,
+        constraint = Revocation::is_clear(&voter_revocation) @ ProvenanceError::RevokedSigner,
     )]
     pub voter_revocation: UncheckedAccount<'info>,
     /// CHECK: The executable is bound to the guard configuration.
@@ -469,6 +467,41 @@ pub struct Revocation {
     pub slot: u64,
 }
 
+impl Revocation {
+    fn is_clear(account: &AccountInfo<'_>) -> bool {
+        *account.owner == system_program::ID && account.data_is_empty()
+    }
+
+    /// Filters recorded voters using one revocation PDA per voter, in vote order.
+    pub fn unrevoked_voters(
+        repository: &Pubkey,
+        voters: &[Pubkey],
+        revocations: &[AccountInfo<'_>],
+    ) -> Result<Vec<Pubkey>> {
+        require_eq!(
+            voters.len(),
+            revocations.len(),
+            ProvenanceError::InvalidVoteRevocations
+        );
+        let mut unrevoked = Vec::with_capacity(voters.len());
+        for (&voter, revocation) in voters.iter().zip(revocations) {
+            let (address, _) = Pubkey::find_program_address(
+                &[REVOCATION_SEED, repository.as_ref(), voter.as_ref()],
+                &ID,
+            );
+            require_keys_eq!(
+                *revocation.key,
+                address,
+                ProvenanceError::InvalidVoteRevocations
+            );
+            if Self::is_clear(revocation) {
+                unrevoked.push(voter);
+            }
+        }
+        Ok(unrevoked)
+    }
+}
+
 #[error_code]
 pub enum ProvenanceError {
     #[msg("Repository ID must be nonblank and no longer than 128 UTF-8 bytes")]
@@ -501,4 +534,6 @@ pub enum ProvenanceError {
     InvalidAiBps,
     #[msg("Upgrade guard configuration version has reached its limit")]
     UpgradeGuardConfigVersionOverflow,
+    #[msg("Each recorded voter requires its matching revocation account")]
+    InvalidVoteRevocations,
 }
