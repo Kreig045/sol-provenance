@@ -321,7 +321,7 @@ impl ApproveRelease<'_> {
             deployment_slot,
             executable_hash: upgrade_demo::approved_hash(&self.release)?,
             executable_len,
-            voters: Vec::new(),
+            voters: vec![self.voter.key()],
         })
     }
 }

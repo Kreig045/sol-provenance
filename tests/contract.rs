@@ -786,7 +786,7 @@ fn validates_release_approval_accounts() {
         let length = result
             .and_then(|accounts| accounts.approval_record(executable_len, target.authority))
             .map(|approval| {
-                assert!(approval.voters.is_empty());
+                assert_eq!(approval.voters, [voter]);
                 approval.executable_len
             })
             .map_err(ProgramError::from);
