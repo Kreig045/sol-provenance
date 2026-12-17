@@ -376,6 +376,18 @@ pub struct UpgradeGuardConfig {
 }
 
 impl UpgradeGuardConfig {
+    pub fn valid_vote_count(
+        &self,
+        voters: &[Pubkey],
+        revocations: &[AccountInfo<'_>],
+    ) -> Result<usize> {
+        let unrevoked = Revocation::unrevoked_voters(&self.repository, voters, revocations)?;
+        Ok(unrevoked
+            .iter()
+            .filter(|voter| self.maintainers.contains(voter))
+            .count())
+    }
+
     fn update_voting_policy(&mut self, maintainers: Vec<Pubkey>, threshold: u8) -> Result<()> {
         validate_maintainers(&maintainers, threshold)?;
         let same_maintainers = maintainers.len() == self.maintainers.len()

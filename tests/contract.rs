@@ -798,23 +798,28 @@ fn validates_release_approval_accounts() {
         assert_eq!(length, expected);
     }
 
-    let voters = [guard_maintainer, revoked_maintainer];
+    let policy = read_account::<UpgradeGuardConfig>(&svm, config, UPGRADE_GUARD_CONFIG_BYTES);
+    let voters = [guard_maintainer, revoked_maintainer, authority_key];
     let clear_address = revocation_address(&repository, &guard_maintainer);
     let revoked_address = revocation_address(&repository, &revoked_maintainer);
+    let unlisted_address = revocation_address(&repository, &authority_key);
     let mut clear_account = svm.get_account(&clear_address).unwrap_or_default();
     let mut revoked_account = svm.get_account(&revoked_address).unwrap();
+    let mut unlisted_account = svm.get_account(&unlisted_address).unwrap_or_default();
     let mut revocations = [
         AccountInfo::from((&clear_address, &mut clear_account)),
         AccountInfo::from((&revoked_address, &mut revoked_account)),
+        AccountInfo::from((&unlisted_address, &mut unlisted_account)),
     ];
     assert_eq!(
         Revocation::unrevoked_voters(&repository, &voters, &revocations).unwrap(),
-        [guard_maintainer]
+        [guard_maintainer, authority_key]
     );
+    assert_eq!(policy.valid_vote_count(&voters, &revocations).unwrap(), 1);
 
-    let missing = Revocation::unrevoked_voters(&repository, &voters, &revocations[..1]);
+    let missing = policy.valid_vote_count(&voters, &revocations[..2]);
     revocations.swap(0, 1);
-    let wrong_order = Revocation::unrevoked_voters(&repository, &voters, &revocations);
+    let wrong_order = policy.valid_vote_count(&voters, &revocations);
     for result in [missing, wrong_order] {
         assert_eq!(
             ProgramError::from(result.unwrap_err()),
