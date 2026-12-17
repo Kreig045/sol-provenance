@@ -7,7 +7,7 @@ use anchor_lang::solana_program::{
 };
 use anchor_lang::{
     system_program, AccountDeserialize, AccountSerialize, Accounts, Discriminator, InstructionData,
-    Space, ToAccountMetas,
+    Space, ToAccountInfo, ToAccountMetas,
 };
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
@@ -558,7 +558,7 @@ fn derives_release_approval_address_and_size() {
     );
     assert_eq!(
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
-        672
+        673
     );
 }
 
@@ -616,6 +616,7 @@ fn validates_release_approval_accounts() {
 
     let guard_maintainer = fund_signer(&mut svm).pubkey();
     let revoked_maintainer = fund_signer(&mut svm).pubkey();
+    let second_maintainer = Pubkey::new_unique();
     send(
         &mut svm,
         &authority,
@@ -625,8 +626,8 @@ fn validates_release_approval_accounts() {
             config,
         },
         instruction::UpdateUpgradeGuardConfig {
-            maintainers: vec![guard_maintainer, revoked_maintainer],
-            threshold: 1,
+            maintainers: vec![guard_maintainer, revoked_maintainer, second_maintainer],
+            threshold: 2,
         },
     )
     .unwrap();
@@ -755,6 +756,8 @@ fn validates_release_approval_accounts() {
         expected,
     ) in cases
     {
+        let second_revocation = revocation_address(&repository, &second_maintainer);
+        let mut second_revocation_account = svm.get_account(&second_revocation).unwrap_or_default();
         let mut repository_account = svm.get_account(&repository).unwrap();
         let mut release_account = svm.get_account(&release).unwrap();
         let mut target_account = svm.get_account(&target_program).unwrap();
@@ -784,15 +787,28 @@ fn validates_release_approval_accounts() {
             &mut Default::default(),
         );
         let length = result
-            .and_then(|accounts| accounts.approval_record(executable_len, target.authority))
-            .map(|mut approval| {
+            .and_then(|accounts| {
+                let mut approval = accounts.approval_record(executable_len, target.authority)?;
                 assert_eq!(approval.voters, [voter]);
+                assert!(!approval.ready);
                 assert_eq!(
-                    ProgramError::from(approval.record_vote(voter).unwrap_err()),
+                    ProgramError::from(
+                        approval
+                            .record_vote(voter, &accounts.config, &[])
+                            .unwrap_err()
+                    ),
                     ProgramError::Custom(ProvenanceError::VoteAlreadyRecorded.into())
                 );
                 assert_eq!(approval.voters, [voter]);
-                approval.executable_len
+
+                let revocations = [
+                    accounts.voter_revocation.to_account_info(),
+                    AccountInfo::from((&second_revocation, &mut second_revocation_account)),
+                ];
+                approval.record_vote(second_maintainer, &accounts.config, &revocations)?;
+                assert_eq!(approval.voters, [voter, second_maintainer]);
+                assert!(approval.ready);
+                Ok(approval.executable_len)
             })
             .map_err(ProgramError::from);
         assert_eq!(length, expected);

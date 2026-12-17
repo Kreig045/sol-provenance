@@ -322,8 +322,13 @@ impl ApproveRelease<'_> {
             executable_hash: upgrade_demo::approved_hash(&self.release)?,
             executable_len,
             voters: Vec::new(),
+            ready: false,
         };
-        approval.record_vote(self.voter.key())?;
+        approval.record_vote(
+            self.voter.key(),
+            &self.config,
+            &[self.voter_revocation.to_account_info()],
+        )?;
         Ok(approval)
     }
 }
@@ -460,16 +465,26 @@ pub struct ReleaseApproval {
     pub executable_len: u32,
     #[max_len(MAX_MAINTAINERS)]
     pub voters: Vec<Pubkey>,
+    pub ready: bool,
 }
 
 impl ReleaseApproval {
-    /// Records a vote from a maintainer validated by the approval accounts.
-    pub fn record_vote(&mut self, voter: Pubkey) -> Result<()> {
+    pub fn record_vote(
+        &mut self,
+        voter: Pubkey,
+        config: &UpgradeGuardConfig,
+        revocations: &[AccountInfo<'_>],
+    ) -> Result<()> {
         require!(
             !self.voters.contains(&voter),
             ProvenanceError::VoteAlreadyRecorded
         );
-        self.voters.push(voter);
+
+        let mut voters = self.voters.clone();
+        voters.push(voter);
+        let valid_votes = config.valid_vote_count(&voters, revocations)?;
+        self.ready = valid_votes >= usize::from(config.threshold);
+        self.voters = voters;
         Ok(())
     }
 
