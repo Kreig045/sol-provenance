@@ -313,7 +313,7 @@ impl ApproveRelease<'_> {
             &self.program_data,
             expected_upgrade_authority,
         )?;
-        Ok(ReleaseApproval {
+        let mut approval = ReleaseApproval {
             release: self.release.key(),
             config_version: self.config.version,
             target_program: self.target_program.key(),
@@ -321,8 +321,10 @@ impl ApproveRelease<'_> {
             deployment_slot,
             executable_hash: upgrade_demo::approved_hash(&self.release)?,
             executable_len,
-            voters: vec![self.voter.key()],
-        })
+            voters: Vec::new(),
+        };
+        approval.record_vote(self.voter.key())?;
+        Ok(approval)
     }
 }
 
@@ -449,6 +451,16 @@ pub struct ReleaseApproval {
 }
 
 impl ReleaseApproval {
+    /// Records a vote from a maintainer validated by the approval accounts.
+    pub fn record_vote(&mut self, voter: Pubkey) -> Result<()> {
+        require!(
+            !self.voters.contains(&voter),
+            ProvenanceError::VoteAlreadyRecorded
+        );
+        self.voters.push(voter);
+        Ok(())
+    }
+
     pub fn derive_address(config: &Pubkey, release: &Pubkey, config_version: u64) -> (Pubkey, u8) {
         Pubkey::find_program_address(
             &[
@@ -539,4 +551,6 @@ pub enum ProvenanceError {
     UpgradeGuardConfigVersionOverflow,
     #[msg("Each recorded voter requires its matching revocation account")]
     InvalidVoteRevocations,
+    #[msg("This key has already voted on the release approval")]
+    VoteAlreadyRecorded,
 }

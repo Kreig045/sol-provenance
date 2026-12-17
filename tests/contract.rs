@@ -785,7 +785,12 @@ fn validates_release_approval_accounts() {
         );
         let length = result
             .and_then(|accounts| accounts.approval_record(executable_len, target.authority))
-            .map(|approval| {
+            .map(|mut approval| {
+                assert_eq!(approval.voters, [voter]);
+                assert_eq!(
+                    ProgramError::from(approval.record_vote(voter).unwrap_err()),
+                    ProgramError::Custom(ProvenanceError::VoteAlreadyRecorded.into())
+                );
                 assert_eq!(approval.voters, [voter]);
                 approval.executable_len
             })
