@@ -558,7 +558,7 @@ fn derives_release_approval_address_and_size() {
     );
     assert_eq!(
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
-        673
+        674
     );
 }
 
@@ -791,6 +791,7 @@ fn validates_release_approval_accounts() {
                 let mut approval = accounts.approval_record(executable_len, target.authority)?;
                 assert_eq!(approval.voters, [voter]);
                 assert!(!approval.ready);
+                assert!(!approval.cancelled);
                 assert_eq!(
                     ProgramError::from(
                         approval

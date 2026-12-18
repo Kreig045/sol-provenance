@@ -323,6 +323,7 @@ impl ApproveRelease<'_> {
             executable_len,
             voters: Vec::new(),
             ready: false,
+            cancelled: false,
         };
         approval.record_vote(
             self.voter.key(),
@@ -466,6 +467,7 @@ pub struct ReleaseApproval {
     #[max_len(MAX_MAINTAINERS)]
     pub voters: Vec<Pubkey>,
     pub ready: bool,
+    pub cancelled: bool,
 }
 
 impl ReleaseApproval {
