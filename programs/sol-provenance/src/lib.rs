@@ -335,6 +335,34 @@ impl ApproveRelease<'_> {
 }
 
 #[derive(Accounts)]
+pub struct CancelReleaseApproval<'info> {
+    pub authority: Signer<'info>,
+    #[account(
+        seeds = [REPOSITORY_SEED, repository.authority.as_ref(), repository.repo_id_hash.as_ref()],
+        bump = repository.bump,
+        has_one = authority,
+    )]
+    pub repository: Account<'info, Repository>,
+    #[account(
+        seeds = [UPGRADE_GUARD_CONFIG_SEED, repository.key().as_ref(), config.target_program.as_ref()],
+        bump,
+        has_one = repository,
+    )]
+    pub config: Account<'info, UpgradeGuardConfig>,
+    #[account(
+        mut,
+        seeds = [
+            RELEASE_APPROVAL_SEED,
+            config.key().as_ref(),
+            approval.release.as_ref(),
+            &approval.config_version.to_le_bytes(),
+        ],
+        bump,
+    )]
+    pub approval: Account<'info, ReleaseApproval>,
+}
+
+#[derive(Accounts)]
 #[instruction(revoked_key: Pubkey)]
 pub struct RevokeKey<'info> {
     #[account(mut)]

@@ -11,8 +11,9 @@ use anchor_lang::{
 };
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
-    accounts, instruction, ApproveRelease, DemoUpgradeApproval, DemoUpgradeError, ProvenanceError,
-    Release, ReleaseApproval, ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
+    accounts, instruction, ApproveRelease, CancelReleaseApproval, DemoUpgradeApproval,
+    DemoUpgradeError, ProvenanceError, Release, ReleaseApproval, ReleaseAttestation, Repository,
+    Revocation, UpgradeGuardConfig, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -809,6 +810,52 @@ fn validates_release_approval_accounts() {
                 approval.record_vote(second_maintainer, &accounts.config, &revocations)?;
                 assert_eq!(approval.voters, [voter, second_maintainer]);
                 assert!(approval.ready);
+
+                let approval_address = *accounts.approval.key;
+                let mut approval_data = svm.get_account(&authority_key).unwrap();
+                approval_data.owner = ID;
+                approval_data.data = Vec::new();
+                approval.try_serialize(&mut approval_data.data)?;
+                let cancellation_cases = [
+                    (authority_key, true, Ok(())),
+                    (
+                        voter,
+                        true,
+                        Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32)),
+                    ),
+                    (
+                        authority_key,
+                        false,
+                        Err(ProgramError::Custom(ErrorCode::AccountNotSigner as u32)),
+                    ),
+                ];
+                for (initiator, signed, expected) in cancellation_cases {
+                    let mut repository_account = svm.get_account(&repository).unwrap();
+                    let mut config_account = svm.get_account(&config).unwrap();
+                    let mut initiator_account = svm.get_account(&initiator).unwrap();
+                    let mut initiator_info =
+                        AccountInfo::from((&initiator, &mut initiator_account));
+                    initiator_info.is_signer = signed;
+                    let mut approval_info =
+                        AccountInfo::from((&approval_address, &mut approval_data));
+                    approval_info.is_writable = true;
+                    let accounts = [
+                        initiator_info,
+                        AccountInfo::from((&repository, &mut repository_account)),
+                        AccountInfo::from((&config, &mut config_account)),
+                        approval_info,
+                    ];
+                    let result = CancelReleaseApproval::try_accounts(
+                        &ID,
+                        &mut accounts.as_slice(),
+                        &[],
+                        &mut Default::default(),
+                        &mut Default::default(),
+                    )
+                    .map(|_| ())
+                    .map_err(ProgramError::from);
+                    assert_eq!(result, expected);
+                }
                 Ok(approval.executable_len)
             })
             .map_err(ProgramError::from);
