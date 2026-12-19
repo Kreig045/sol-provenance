@@ -95,6 +95,11 @@ pub mod sol_provenance {
         Ok(())
     }
 
+    pub fn cancel_release_approval(ctx: Context<CancelReleaseApproval>) -> Result<()> {
+        ctx.accounts.approval.cancelled = true;
+        Ok(())
+    }
+
     pub fn approve_demo_upgrade(
         ctx: Context<ApproveDemoUpgrade>,
         executable_len: u32,
@@ -324,6 +329,7 @@ impl ApproveRelease<'_> {
             voters: Vec::new(),
             ready: false,
             cancelled: false,
+            used: false,
         };
         approval.record_vote(
             self.voter.key(),
@@ -358,6 +364,7 @@ pub struct CancelReleaseApproval<'info> {
             &approval.config_version.to_le_bytes(),
         ],
         bump,
+        constraint = !approval.used @ ProvenanceError::ReleaseApprovalUsed,
     )]
     pub approval: Account<'info, ReleaseApproval>,
 }
@@ -496,6 +503,7 @@ pub struct ReleaseApproval {
     pub voters: Vec<Pubkey>,
     pub ready: bool,
     pub cancelled: bool,
+    pub used: bool,
 }
 
 impl ReleaseApproval {
@@ -610,4 +618,6 @@ pub enum ProvenanceError {
     InvalidVoteRevocations,
     #[msg("This key has already voted on the release approval")]
     VoteAlreadyRecorded,
+    #[msg("A used release approval cannot be cancelled")]
+    ReleaseApprovalUsed,
 }

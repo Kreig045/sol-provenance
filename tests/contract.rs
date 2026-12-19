@@ -29,6 +29,7 @@ const ANCHOR_TIMESTAMP: i64 = 1_790_000_000;
 const REPOSITORY_BYTES: usize = 730;
 const UPGRADE_GUARD_CONFIG_BYTES: usize = 597;
 const RELEASE_BYTES: usize = 167;
+const RELEASE_APPROVAL_BYTES: usize = 675;
 const REVOCATION_BYTES: usize = 80;
 
 struct UpgradeTarget {
@@ -559,7 +560,7 @@ fn derives_release_approval_address_and_size() {
     );
     assert_eq!(
         ReleaseApproval::DISCRIMINATOR.len() + ReleaseApproval::INIT_SPACE,
-        674
+        RELEASE_APPROVAL_BYTES
     );
 }
 
@@ -814,8 +815,8 @@ fn validates_release_approval_accounts() {
                 let approval_address = *accounts.approval.key;
                 let mut approval_data = svm.get_account(&authority_key).unwrap();
                 approval_data.owner = ID;
-                approval_data.data = Vec::new();
-                approval.try_serialize(&mut approval_data.data)?;
+                approval_data.data.resize(RELEASE_APPROVAL_BYTES, 0);
+                approval.try_serialize(&mut approval_data.data.as_mut_slice())?;
                 let cancellation_cases = [
                     (authority_key, true, Ok(())),
                     (
@@ -855,6 +856,37 @@ fn validates_release_approval_accounts() {
                     .map(|_| ())
                     .map_err(ProgramError::from);
                     assert_eq!(result, expected);
+                }
+
+                assert!(!approval.used);
+                for used in [true, false] {
+                    approval.used = used;
+                    approval.try_serialize(&mut approval_data.data.as_mut_slice())?;
+                    svm.set_account(approval_address, approval_data.clone())
+                        .unwrap();
+                    let result = send(
+                        &mut svm,
+                        &authority,
+                        accounts::CancelReleaseApproval {
+                            authority: authority_key,
+                            repository,
+                            config,
+                            approval: approval_address,
+                        },
+                        instruction::CancelReleaseApproval {},
+                    );
+                    if used {
+                        assert_program_error(result, ProvenanceError::ReleaseApprovalUsed);
+                    } else {
+                        result.unwrap();
+                    }
+                    let stored = read_account::<ReleaseApproval>(
+                        &svm,
+                        approval_address,
+                        RELEASE_APPROVAL_BYTES,
+                    );
+                    assert_eq!(stored.used, used);
+                    assert_eq!(stored.cancelled, !used);
                 }
                 Ok(approval.executable_len)
             })
