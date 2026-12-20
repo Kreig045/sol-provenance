@@ -868,6 +868,18 @@ fn validates_release_approval_accounts() {
                 approval.record_vote(second_maintainer, &accounts.config, &revocations)?;
                 assert_eq!(approval.voters, [voter, second_maintainer]);
                 assert!(approval.ready);
+                let votes = &approval.voters;
+                assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 2);
+
+                revoke_key(&mut svm, repository, &authority, second_maintainer).unwrap();
+                let mut voter_revocation_account =
+                    svm.get_account(&voter_revocation).unwrap_or_default();
+                let mut revoked_vote_account = svm.get_account(&second_revocation).unwrap();
+                let revocations = [
+                    AccountInfo::from((&voter_revocation, &mut voter_revocation_account)),
+                    AccountInfo::from((&second_revocation, &mut revoked_vote_account)),
+                ];
+                assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 1);
 
                 let approval_address = *accounts.approval.key;
                 let mut approval_data = svm.get_account(&authority_key).unwrap();
