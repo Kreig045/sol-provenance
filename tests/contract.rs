@@ -565,6 +565,63 @@ fn derives_release_approval_address_and_size() {
 }
 
 #[test]
+fn release_approval_becomes_ready_at_the_configured_threshold() {
+    const MAINTAINER_COUNT: u8 = 16;
+    let svm = LiteSVM::default();
+    let mut config = UpgradeGuardConfig {
+        repository: Pubkey::new_unique(),
+        target_program: Pubkey::new_unique(),
+        maintainers: (0..MAINTAINER_COUNT)
+            .map(|_| Pubkey::new_unique())
+            .collect(),
+        threshold: 1,
+        version: 1,
+    };
+    let mut accounts: Vec<_> = config
+        .maintainers
+        .iter()
+        .map(|voter| {
+            let address = revocation_address(&config.repository, voter);
+            (address, svm.get_account(&address).unwrap_or_default())
+        })
+        .collect();
+    let revocations: Vec<_> = accounts
+        .iter_mut()
+        .map(|(address, account)| AccountInfo::from((&*address, account)))
+        .collect();
+
+    for threshold in 1..=MAINTAINER_COUNT {
+        config.threshold = threshold;
+        let mut approval = ReleaseApproval {
+            release: Pubkey::new_unique(),
+            config_version: config.version,
+            target_program: config.target_program,
+            program_data: loader::get_program_data_address(&config.target_program),
+            deployment_slot: ANCHOR_SLOT,
+            executable_hash: [1; 32],
+            executable_len: 1,
+            voters: Vec::new(),
+            ready: false,
+            cancelled: false,
+            used: false,
+        };
+        assert!(!approval.ready);
+        for (index, &voter) in config.maintainers.iter().enumerate() {
+            approval
+                .record_vote(voter, &config, &revocations[..=index])
+                .unwrap();
+            let votes = index + 1;
+            assert_eq!(approval.voters, config.maintainers[..votes]);
+            assert_eq!(
+                approval.ready,
+                votes >= usize::from(threshold),
+                "threshold {threshold}, votes {votes}"
+            );
+        }
+    }
+}
+
+#[test]
 fn validates_release_approval_accounts() {
     let mut svm = load_program();
     let authority = fund_signer(&mut svm);
