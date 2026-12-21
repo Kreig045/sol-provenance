@@ -621,6 +621,25 @@ fn release_approval_becomes_ready_at_the_configured_threshold() {
     }
 }
 
+fn assert_duplicate_vote_rejected(
+    approval: &mut ReleaseApproval,
+    voter: Pubkey,
+    config: &UpgradeGuardConfig,
+    revocations: &[AccountInfo<'_>],
+) {
+    let voters = approval.voters.clone();
+    let ready = approval.ready;
+    let error = approval
+        .record_vote(voter, config, revocations)
+        .unwrap_err();
+    assert_eq!(
+        ProgramError::from(error),
+        ProgramError::Custom(ProvenanceError::VoteAlreadyRecorded.into())
+    );
+    assert_eq!(approval.voters, voters);
+    assert_eq!(approval.ready, ready);
+}
+
 #[test]
 fn validates_release_approval_accounts() {
     let mut svm = load_program();
@@ -851,23 +870,26 @@ fn validates_release_approval_accounts() {
                 assert_eq!(approval.voters, [voter]);
                 assert!(!approval.ready);
                 assert!(!approval.cancelled);
-                assert_eq!(
-                    ProgramError::from(
-                        approval
-                            .record_vote(voter, &accounts.config, &[])
-                            .unwrap_err()
-                    ),
-                    ProgramError::Custom(ProvenanceError::VoteAlreadyRecorded.into())
-                );
-                assert_eq!(approval.voters, [voter]);
-
                 let revocations = [
                     accounts.voter_revocation.to_account_info(),
                     AccountInfo::from((&second_revocation, &mut second_revocation_account)),
                 ];
+                assert_duplicate_vote_rejected(
+                    &mut approval,
+                    voter,
+                    &accounts.config,
+                    &revocations[..1],
+                );
+
                 approval.record_vote(second_maintainer, &accounts.config, &revocations)?;
                 assert_eq!(approval.voters, [voter, second_maintainer]);
                 assert!(approval.ready);
+                assert_duplicate_vote_rejected(
+                    &mut approval,
+                    voter,
+                    &accounts.config,
+                    &revocations,
+                );
                 let votes = &approval.voters;
                 assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 2);
 
