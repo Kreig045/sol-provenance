@@ -890,6 +890,18 @@ fn validates_release_approval_accounts() {
                     &accounts.config,
                     &revocations,
                 );
+                let approval_address = *accounts.approval.key;
+                let mut approval_data = svm.get_account(&authority_key).unwrap();
+                approval_data.owner = ID;
+                approval_data.data.resize(RELEASE_APPROVAL_BYTES, 0);
+                approval.try_serialize(&mut approval_data.data.as_mut_slice())?;
+                svm.set_account(approval_address, approval_data.clone())
+                    .unwrap();
+                let stored_approval =
+                    read_account::<ReleaseApproval>(&svm, approval_address, RELEASE_APPROVAL_BYTES);
+                assert_eq!(stored_approval.config_version, accounts.config.version);
+                assert!(stored_approval.ready);
+
                 let votes = &approval.voters;
                 assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 2);
 
@@ -903,11 +915,6 @@ fn validates_release_approval_accounts() {
                 ];
                 assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 1);
 
-                let approval_address = *accounts.approval.key;
-                let mut approval_data = svm.get_account(&authority_key).unwrap();
-                approval_data.owner = ID;
-                approval_data.data.resize(RELEASE_APPROVAL_BYTES, 0);
-                approval.try_serialize(&mut approval_data.data.as_mut_slice())?;
                 let cancellation_cases = [
                     (authority_key, true, Ok(())),
                     (
