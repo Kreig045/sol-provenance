@@ -695,23 +695,26 @@ fn validates_release_approval_accounts() {
     let guard_maintainer = fund_signer(&mut svm).pubkey();
     let revoked_maintainer = fund_signer(&mut svm).pubkey();
     let second_maintainer = Pubkey::new_unique();
-    send(
-        &mut svm,
-        &authority,
-        accounts::UpdateUpgradeGuardConfig {
-            authority: authority_key,
-            repository,
-            config,
-        },
-        instruction::UpdateUpgradeGuardConfig {
-            maintainers: vec![guard_maintainer, revoked_maintainer, second_maintainer],
-            threshold: 2,
-        },
-    )
-    .unwrap();
+    let update_guard_policy = |svm: &mut LiteSVM, threshold| {
+        send(
+            svm,
+            &authority,
+            accounts::UpdateUpgradeGuardConfig {
+                authority: authority_key,
+                repository,
+                config,
+            },
+            instruction::UpdateUpgradeGuardConfig {
+                maintainers: vec![guard_maintainer, revoked_maintainer, second_maintainer],
+                threshold,
+            },
+        )
+        .unwrap();
+    };
+    update_guard_policy(&mut svm, 2);
     revoke_key(&mut svm, repository, &authority, revoked_maintainer).unwrap();
 
-    let mut config_account = svm.get_account(&config).unwrap();
+    let mut initial_config_account = svm.get_account(&config).unwrap();
     let release = release_address(&repository, 0);
     let (approval, _) = ReleaseApproval::derive_address(&config, &release, 1);
     let (wrong_version_approval, _) = ReleaseApproval::derive_address(&config, &release, 0);
@@ -851,7 +854,7 @@ fn validates_release_approval_accounts() {
             voter_info,
             AccountInfo::from((&repository, &mut repository_account)),
             AccountInfo::from((&release, &mut release_account)),
-            AccountInfo::from((&config, &mut config_account)),
+            AccountInfo::from((&config, &mut initial_config_account)),
             AccountInfo::from((&voter_revocation, &mut revocation_account)),
             AccountInfo::from((&target_program, &mut target_account)),
             AccountInfo::from((&program_data, &mut program_data_account)),
@@ -901,6 +904,12 @@ fn validates_release_approval_accounts() {
                     read_account::<ReleaseApproval>(&svm, approval_address, RELEASE_APPROVAL_BYTES);
                 assert_eq!(stored_approval.config_version, accounts.config.version);
                 assert!(stored_approval.ready);
+
+                update_guard_policy(&mut svm, 1);
+                let updated_policy =
+                    read_account::<UpgradeGuardConfig>(&svm, config, UPGRADE_GUARD_CONFIG_BYTES);
+                assert_eq!(updated_policy.threshold, 1);
+                assert_eq!(updated_policy.version, stored_approval.config_version + 1);
 
                 let votes = &approval.voters;
                 assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 2);
