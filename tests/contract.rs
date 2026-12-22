@@ -911,6 +911,33 @@ fn validates_release_approval_accounts() {
                 assert_eq!(updated_policy.threshold, 1);
                 assert_eq!(updated_policy.version, stored_approval.config_version + 1);
 
+                let mut current_accounts: Vec<_> = account_infos
+                    .iter()
+                    .map(|info| (info, svm.get_account(info.key).unwrap_or_default()))
+                    .collect();
+                let current_infos: Vec<_> = current_accounts
+                    .iter_mut()
+                    .map(|(original, account)| {
+                        let mut info = AccountInfo::from((original.key, account));
+                        info.is_signer = original.is_signer;
+                        info.is_writable = original.is_writable;
+                        info
+                    })
+                    .collect();
+                let stale_approval = ApproveRelease::try_accounts(
+                    &ID,
+                    &mut current_infos.as_slice(),
+                    &executable_len.to_le_bytes(),
+                    &mut Default::default(),
+                    &mut Default::default(),
+                )
+                .map(|_| ())
+                .map_err(ProgramError::from);
+                assert_eq!(
+                    stale_approval,
+                    Err(ProgramError::Custom(ErrorCode::ConstraintSeeds as u32))
+                );
+
                 let votes = &approval.voters;
                 assert_eq!(accounts.config.valid_vote_count(votes, &revocations)?, 2);
 
