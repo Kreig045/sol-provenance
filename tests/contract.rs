@@ -12,8 +12,8 @@ use anchor_lang::{
 use litesvm::{types::TransactionResult, LiteSVM};
 use sol_provenance::{
     accounts, instruction, ApproveRelease, CancelReleaseApproval, DemoUpgradeApproval,
-    DemoUpgradeError, ProvenanceError, Release, ReleaseApproval, ReleaseAttestation, Repository,
-    Revocation, UpgradeGuardConfig, ID,
+    DemoUpgradeError, ExecuteReleaseUpgrade, ProvenanceError, Release, ReleaseApproval,
+    ReleaseAttestation, Repository, Revocation, UpgradeGuardConfig, ID,
 };
 use solana_keypair::Keypair;
 use solana_sha256_hasher::hash;
@@ -1022,6 +1022,27 @@ fn validates_release_approval_accounts() {
                     assert_eq!(stored.used, used);
                     assert_eq!(stored.cancelled, !used);
                 }
+
+                let mut cancelled_account = svm.get_account(&approval_address).unwrap();
+                let mut cancelled_info =
+                    AccountInfo::from((&approval_address, &mut cancelled_account));
+                cancelled_info.is_writable = true;
+                let execution_accounts = [cancelled_info];
+                let result = ExecuteReleaseUpgrade::try_accounts(
+                    &ID,
+                    &mut execution_accounts.as_slice(),
+                    &[],
+                    &mut Default::default(),
+                    &mut Default::default(),
+                )
+                .map(|_| ())
+                .map_err(ProgramError::from);
+                assert_eq!(
+                    result,
+                    Err(ProgramError::Custom(
+                        ProvenanceError::ReleaseApprovalCancelled.into()
+                    ))
+                );
                 Ok(approval.executable_len)
             })
             .map_err(ProgramError::from);

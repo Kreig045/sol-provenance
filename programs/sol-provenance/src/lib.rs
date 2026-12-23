@@ -370,6 +370,12 @@ pub struct CancelReleaseApproval<'info> {
 }
 
 #[derive(Accounts)]
+pub struct ExecuteReleaseUpgrade<'info> {
+    #[account(mut, constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled)]
+    pub approval: Account<'info, ReleaseApproval>,
+}
+
+#[derive(Accounts)]
 #[instruction(revoked_key: Pubkey)]
 pub struct RevokeKey<'info> {
     #[account(mut)]
@@ -620,4 +626,6 @@ pub enum ProvenanceError {
     VoteAlreadyRecorded,
     #[msg("A used release approval cannot be cancelled")]
     ReleaseApprovalUsed,
+    #[msg("A cancelled release approval cannot be executed")]
+    ReleaseApprovalCancelled,
 }
