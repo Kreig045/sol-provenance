@@ -371,7 +371,12 @@ pub struct CancelReleaseApproval<'info> {
 
 #[derive(Accounts)]
 pub struct ExecuteReleaseUpgrade<'info> {
-    #[account(mut, constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled)]
+    pub release: Account<'info, Release>,
+    #[account(
+        mut,
+        has_one = release,
+        constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled,
+    )]
     pub approval: Account<'info, ReleaseApproval>,
 }
 

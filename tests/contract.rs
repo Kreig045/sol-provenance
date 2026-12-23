@@ -905,6 +905,32 @@ fn validates_release_approval_accounts() {
                 assert_eq!(stored_approval.config_version, accounts.config.version);
                 assert!(stored_approval.ready);
 
+                let validate_execution = |svm: &LiteSVM, release| {
+                    let mut release_account = svm.get_account(&release).unwrap();
+                    let mut approval_account = svm.get_account(&approval_address).unwrap();
+                    let mut approval_info =
+                        AccountInfo::from((&approval_address, &mut approval_account));
+                    approval_info.is_writable = true;
+                    let execution_accounts = [
+                        AccountInfo::from((&release, &mut release_account)),
+                        approval_info,
+                    ];
+                    ExecuteReleaseUpgrade::try_accounts(
+                        &ID,
+                        &mut execution_accounts.as_slice(),
+                        &[],
+                        &mut Default::default(),
+                        &mut Default::default(),
+                    )
+                    .map(|_| ())
+                    .map_err(ProgramError::from)
+                };
+                assert_eq!(validate_execution(&svm, release), Ok(()));
+                assert_eq!(
+                    validate_execution(&svm, release_address(&repository, 1)),
+                    Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32))
+                );
+
                 update_guard_policy(&mut svm, 1);
                 let updated_policy =
                     read_account::<UpgradeGuardConfig>(&svm, config, UPGRADE_GUARD_CONFIG_BYTES);
@@ -1023,22 +1049,8 @@ fn validates_release_approval_accounts() {
                     assert_eq!(stored.cancelled, !used);
                 }
 
-                let mut cancelled_account = svm.get_account(&approval_address).unwrap();
-                let mut cancelled_info =
-                    AccountInfo::from((&approval_address, &mut cancelled_account));
-                cancelled_info.is_writable = true;
-                let execution_accounts = [cancelled_info];
-                let result = ExecuteReleaseUpgrade::try_accounts(
-                    &ID,
-                    &mut execution_accounts.as_slice(),
-                    &[],
-                    &mut Default::default(),
-                    &mut Default::default(),
-                )
-                .map(|_| ())
-                .map_err(ProgramError::from);
                 assert_eq!(
-                    result,
+                    validate_execution(&svm, release),
                     Err(ProgramError::Custom(
                         ProvenanceError::ReleaseApprovalCancelled.into()
                     ))
