@@ -905,14 +905,16 @@ fn validates_release_approval_accounts() {
                 assert_eq!(stored_approval.config_version, accounts.config.version);
                 assert!(stored_approval.ready);
 
-                let validate_execution = |svm: &LiteSVM, release| {
+                let validate_execution = |svm: &LiteSVM, release, target_program| {
                     let mut release_account = svm.get_account(&release).unwrap();
+                    let mut target_account = svm.get_account(&target_program).unwrap();
                     let mut approval_account = svm.get_account(&approval_address).unwrap();
                     let mut approval_info =
                         AccountInfo::from((&approval_address, &mut approval_account));
                     approval_info.is_writable = true;
                     let execution_accounts = [
                         AccountInfo::from((&release, &mut release_account)),
+                        AccountInfo::from((&target_program, &mut target_account)),
                         approval_info,
                     ];
                     ExecuteReleaseUpgrade::try_accounts(
@@ -925,9 +927,13 @@ fn validates_release_approval_accounts() {
                     .map(|_| ())
                     .map_err(ProgramError::from)
                 };
-                assert_eq!(validate_execution(&svm, release), Ok(()));
+                assert_eq!(validate_execution(&svm, release, target_program), Ok(()));
                 assert_eq!(
-                    validate_execution(&svm, release_address(&repository, 1)),
+                    validate_execution(&svm, release_address(&repository, 1), target_program),
+                    Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32))
+                );
+                assert_eq!(
+                    validate_execution(&svm, release, other_target.program),
                     Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32))
                 );
 
@@ -1050,7 +1056,7 @@ fn validates_release_approval_accounts() {
                 }
 
                 assert_eq!(
-                    validate_execution(&svm, release),
+                    validate_execution(&svm, release, target_program),
                     Err(ProgramError::Custom(
                         ProvenanceError::ReleaseApprovalCancelled.into()
                     ))

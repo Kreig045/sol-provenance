@@ -372,9 +372,12 @@ pub struct CancelReleaseApproval<'info> {
 #[derive(Accounts)]
 pub struct ExecuteReleaseUpgrade<'info> {
     pub release: Account<'info, Release>,
+    /// CHECK: The address must match the program recorded in the approval.
+    pub target_program: UncheckedAccount<'info>,
     #[account(
         mut,
         has_one = release,
+        has_one = target_program,
         constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled,
     )]
     pub approval: Account<'info, ReleaseApproval>,
