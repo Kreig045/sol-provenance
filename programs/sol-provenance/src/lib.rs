@@ -373,11 +373,19 @@ pub struct CancelReleaseApproval<'info> {
 pub struct ExecuteReleaseUpgrade<'info> {
     pub release: Account<'info, Release>,
     /// CHECK: The address must match the program recorded in the approval.
+    #[account(executable, owner = loader::ID)]
     pub target_program: UncheckedAccount<'info>,
+    #[account(
+        address = loader::get_program_data_address(&target_program.key()),
+        constraint = upgrade_demo::program_data_address(&target_program)? == program_data.key()
+            @ DemoUpgradeError::MismatchedProgramData,
+    )]
+    pub program_data: Account<'info, ProgramData>,
     #[account(
         mut,
         has_one = release,
         has_one = target_program,
+        has_one = program_data,
         constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled,
     )]
     pub approval: Account<'info, ReleaseApproval>,

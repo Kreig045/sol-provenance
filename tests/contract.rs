@@ -905,29 +905,85 @@ fn validates_release_approval_accounts() {
                 assert_eq!(stored_approval.config_version, accounts.config.version);
                 assert!(stored_approval.ready);
 
+                let check_execution =
+                    |svm: &LiteSVM,
+                     release,
+                     target_program,
+                     program_data,
+                     prepare: fn(&mut AccountInfo, &mut AccountInfo)| {
+                        let mut release_account = svm.get_account(&release).unwrap();
+                        let mut target_account = svm.get_account(&target_program).unwrap();
+                        let mut deployment = svm.get_account(&program_data).unwrap();
+                        let mut program_info =
+                            AccountInfo::from((&target_program, &mut target_account));
+                        let mut deployment_info =
+                            AccountInfo::from((&program_data, &mut deployment));
+                        prepare(&mut program_info, &mut deployment_info);
+                        let mut approval_account = svm.get_account(&approval_address).unwrap();
+                        let mut approval_info =
+                            AccountInfo::from((&approval_address, &mut approval_account));
+                        approval_info.is_writable = true;
+                        let execution_accounts = [
+                            AccountInfo::from((&release, &mut release_account)),
+                            program_info,
+                            deployment_info,
+                            approval_info,
+                        ];
+                        ExecuteReleaseUpgrade::try_accounts(
+                            &ID,
+                            &mut execution_accounts.as_slice(),
+                            &[],
+                            &mut Default::default(),
+                            &mut Default::default(),
+                        )
+                        .map(|_| ())
+                        .map_err(ProgramError::from)
+                    };
                 let validate_execution = |svm: &LiteSVM, release, target_program| {
-                    let mut release_account = svm.get_account(&release).unwrap();
-                    let mut target_account = svm.get_account(&target_program).unwrap();
-                    let mut approval_account = svm.get_account(&approval_address).unwrap();
-                    let mut approval_info =
-                        AccountInfo::from((&approval_address, &mut approval_account));
-                    approval_info.is_writable = true;
-                    let execution_accounts = [
-                        AccountInfo::from((&release, &mut release_account)),
-                        AccountInfo::from((&target_program, &mut target_account)),
-                        approval_info,
-                    ];
-                    ExecuteReleaseUpgrade::try_accounts(
-                        &ID,
-                        &mut execution_accounts.as_slice(),
-                        &[],
-                        &mut Default::default(),
-                        &mut Default::default(),
-                    )
-                    .map(|_| ())
-                    .map_err(ProgramError::from)
+                    let address = loader::get_program_data_address(&target_program);
+                    check_execution(svm, release, target_program, address, |_, _| {})
                 };
                 assert_eq!(validate_execution(&svm, release, target_program), Ok(()));
+                assert_eq!(
+                    check_execution(
+                        &svm,
+                        release,
+                        target_program,
+                        other_target.program_data,
+                        |_, _| {}
+                    ),
+                    Err(ProgramError::Custom(
+                        DemoUpgradeError::MismatchedProgramData.into()
+                    ))
+                );
+                assert_eq!(
+                    check_execution(&svm, release, target_program, program_data, |program, _| {
+                        let state = UpgradeableLoaderState::Program {
+                            programdata_address: Pubkey::new_unique(),
+                        };
+                        program
+                            .data
+                            .borrow_mut()
+                            .copy_from_slice(&bincode::serialize(&state).unwrap());
+                    }),
+                    Err(ProgramError::Custom(
+                        DemoUpgradeError::MismatchedProgramData.into()
+                    ))
+                );
+                assert_eq!(
+                    check_execution(
+                        &svm,
+                        release,
+                        target_program,
+                        program_data,
+                        |_, deployment| {
+                            deployment.owner = &system_program::ID;
+                        }
+                    ),
+                    Err(ProgramError::Custom(
+                        ErrorCode::AccountOwnedByWrongProgram as u32
+                    ))
+                );
                 assert_eq!(
                     validate_execution(&svm, release_address(&repository, 1), target_program),
                     Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32))
