@@ -387,6 +387,7 @@ pub struct ExecuteReleaseUpgrade<'info> {
         has_one = target_program,
         has_one = program_data,
         constraint = !approval.cancelled @ ProvenanceError::ReleaseApprovalCancelled,
+        constraint = program_data.slot == approval.deployment_slot @ DemoUpgradeError::StaleApproval,
     )]
     pub approval: Account<'info, ReleaseApproval>,
 }

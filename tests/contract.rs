@@ -88,6 +88,15 @@ fn load_upgrade_target(svm: &mut LiteSVM, repository: Pubkey) -> UpgradeTarget {
     }
 }
 
+fn advance_deployment_slot(program_data: &mut [u8]) {
+    let mut state = bincode::deserialize(program_data).unwrap();
+    let UpgradeableLoaderState::ProgramData { slot, .. } = &mut state else {
+        panic!("Expected ProgramData");
+    };
+    *slot += 1;
+    bincode::serialize_into(program_data, &state).unwrap();
+}
+
 fn fund_signer(svm: &mut LiteSVM) -> Keypair {
     let signer = Keypair::new();
     svm.airdrop(&signer.pubkey(), TEST_BALANCE).unwrap();
@@ -986,6 +995,16 @@ fn validates_release_approval_accounts() {
                     Err(ProgramError::Custom(
                         ErrorCode::AccountOwnedByWrongProgram as u32
                     ))
+                );
+                assert_eq!(
+                    check_execution(
+                        &svm,
+                        release,
+                        target_program,
+                        program_data,
+                        |_, deployment| advance_deployment_slot(&mut deployment.data.borrow_mut())
+                    ),
+                    Err(ProgramError::Custom(DemoUpgradeError::StaleApproval.into()))
                 );
                 assert_eq!(
                     validate_execution(&svm, release_address(&repository, 1), target_program),
