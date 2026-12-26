@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { RELEASE_APPROVAL_DISCRIMINATOR, releaseAddress } from '../dist/chain.js';
+import { RELEASE_APPROVAL_DISCRIMINATOR, assertReleaseApprovalSize, releaseAddress } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
@@ -23,6 +23,13 @@ const manifestInput = { manifest: 'release.json', signer: publicKey };
 test('matches the ReleaseApproval discriminator serialized by Rust', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
   assert.deepEqual(RELEASE_APPROVAL_DISCRIMINATOR, fixture.subarray(0, 8));
+});
+
+test('requires the exact ReleaseApproval account size', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  assert.doesNotThrow(() => assertReleaseApprovalSize(fixture));
+  assert.throws(() => assertReleaseApprovalSize(fixture.subarray(1)), /expected 675 bytes, got 674/);
+  assert.throws(() => assertReleaseApprovalSize(Buffer.concat([fixture, Buffer.alloc(1)])), /expected 675 bytes, got 676/);
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {

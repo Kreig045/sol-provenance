@@ -20,6 +20,7 @@ const U32_BYTES = 4;
 const U64_BYTES = 8;
 const REPOSITORY_BYTES = 730;
 const RELEASE_BYTES = 167;
+const RELEASE_APPROVAL_BYTES = 675;
 const REVOCATION_BYTES = 80;
 const MAX_MAINTAINERS = 16;
 
@@ -32,6 +33,12 @@ const REPOSITORY = discriminator('account', 'Repository');
 const RELEASE = discriminator('account', 'Release');
 const REVOCATION = discriminator('account', 'Revocation');
 export const RELEASE_APPROVAL_DISCRIMINATOR = discriminator('account', 'ReleaseApproval');
+
+export function assertReleaseApprovalSize(data: Buffer): void {
+  if (data.length !== RELEASE_APPROVAL_BYTES) {
+    throw new Error(`Invalid ReleaseApproval account size: expected ${RELEASE_APPROVAL_BYTES} bytes, got ${data.length}`);
+  }
+}
 
 function u32(value: number): Buffer {
   const bytes = Buffer.alloc(U32_BYTES);
