@@ -574,6 +574,32 @@ fn derives_release_approval_address_and_size() {
 }
 
 #[test]
+fn release_approval_matches_cli_fixture() {
+    let approval = ReleaseApproval {
+        release: Pubkey::new_from_array([1; 32]),
+        config_version: 9_007_199_254_740_993,
+        target_program: Pubkey::new_from_array([2; 32]),
+        program_data: Pubkey::new_from_array([3; 32]),
+        deployment_slot: 987_654_321,
+        executable_hash: [4; 32],
+        executable_len: 42_517,
+        voters: vec![
+            Pubkey::new_from_array([5; 32]),
+            Pubkey::new_from_array([6; 32]),
+        ],
+        ready: true,
+        cancelled: false,
+        used: false,
+    };
+    let mut bytes = [0; RELEASE_APPROVAL_BYTES];
+    approval.try_serialize(&mut bytes.as_mut_slice()).unwrap();
+    assert_eq!(
+        &bytes,
+        include_bytes!("../cli/test/fixtures/release-approval.bin")
+    );
+}
+
+#[test]
 fn release_approval_becomes_ready_at_the_configured_threshold() {
     const MAINTAINER_COUNT: u8 = 16;
     let svm = LiteSVM::default();
