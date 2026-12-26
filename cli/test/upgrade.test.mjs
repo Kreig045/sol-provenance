@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { Keypair, PublicKey } from '@solana/web3.js';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { releaseAddress } from '../dist/chain.js';
+import { RELEASE_APPROVAL_DISCRIMINATOR, releaseAddress } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
@@ -19,6 +19,11 @@ import { compareExecutable, expectedExecutable, fingerprintExecutable, inspectio
 const publicKey = '11111111111111111111111111111111';
 const target = { network: 'localnet', program: publicKey, buffer: publicKey };
 const manifestInput = { manifest: 'release.json', signer: publicKey };
+
+test('matches the ReleaseApproval discriminator serialized by Rust', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  assert.deepEqual(RELEASE_APPROVAL_DISCRIMINATOR, fixture.subarray(0, 8));
+});
 
 test('requires a target, buffer and release evidence for inspection', () => {
   assert(inspectionOptionsSchema.safeParse({ ...target, ...manifestInput }).success);

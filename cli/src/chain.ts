@@ -31,6 +31,7 @@ const ANCHOR_RELEASE = discriminator('global', 'anchor_release');
 const REPOSITORY = discriminator('account', 'Repository');
 const RELEASE = discriminator('account', 'Release');
 const REVOCATION = discriminator('account', 'Revocation');
+export const RELEASE_APPROVAL_DISCRIMINATOR = discriminator('account', 'ReleaseApproval');
 
 function u32(value: number): Buffer {
   const bytes = Buffer.alloc(U32_BYTES);
