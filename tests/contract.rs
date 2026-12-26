@@ -924,10 +924,13 @@ fn validates_release_approval_accounts() {
                         &mut Default::default(),
                         &mut Default::default(),
                     )
-                    .map(|_| ())
+                    .and_then(|accounts| accounts.program_data_address())
                     .map_err(ProgramError::from)
                 };
-                assert_eq!(validate_execution(&svm, release, target_program), Ok(()));
+                assert_eq!(
+                    validate_execution(&svm, release, target_program),
+                    Ok(program_data)
+                );
                 assert_eq!(
                     validate_execution(&svm, release_address(&repository, 1), target_program),
                     Err(ProgramError::Custom(ErrorCode::ConstraintHasOne as u32))

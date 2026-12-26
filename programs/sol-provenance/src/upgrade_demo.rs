@@ -189,17 +189,22 @@ fn loader_state(data: &[u8]) -> Result<UpgradeableLoaderState> {
     bincode::deserialize(data).map_err(|_| error!(DemoUpgradeError::InvalidLoaderState))
 }
 
+pub(super) fn program_data_address(target_program: &UncheckedAccount<'_>) -> Result<Pubkey> {
+    match loader_state(&target_program.try_borrow_data()?)? {
+        UpgradeableLoaderState::Program {
+            programdata_address,
+        } => Ok(programdata_address),
+        _ => err!(DemoUpgradeError::MismatchedProgramData),
+    }
+}
+
 pub(super) fn deployment_slot(
     target_program: &UncheckedAccount<'_>,
     program_data: &UncheckedAccount<'_>,
     authority: Pubkey,
 ) -> Result<u64> {
     require!(
-        matches!(
-            loader_state(&target_program.try_borrow_data()?)?,
-            UpgradeableLoaderState::Program { programdata_address }
-                if programdata_address == program_data.key()
-        ),
+        program_data_address(target_program)? == program_data.key(),
         DemoUpgradeError::MismatchedProgramData
     );
     match loader_state(&program_data.try_borrow_data()?)? {

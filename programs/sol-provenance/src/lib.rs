@@ -383,6 +383,12 @@ pub struct ExecuteReleaseUpgrade<'info> {
     pub approval: Account<'info, ReleaseApproval>,
 }
 
+impl ExecuteReleaseUpgrade<'_> {
+    pub fn program_data_address(&self) -> Result<Pubkey> {
+        upgrade_demo::program_data_address(&self.target_program)
+    }
+}
+
 #[derive(Accounts)]
 #[instruction(revoked_key: Pubkey)]
 pub struct RevokeKey<'info> {
