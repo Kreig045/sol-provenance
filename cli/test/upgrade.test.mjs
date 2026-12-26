@@ -10,7 +10,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { RELEASE_APPROVAL_DISCRIMINATOR, assertReleaseApprovalSize, releaseAddress } from '../dist/chain.js';
+import {
+  RELEASE_APPROVAL_DISCRIMINATOR, assertReleaseApprovalHeader, assertReleaseApprovalSize, releaseAddress,
+} from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
 import { LOADER_V3, readProgramDeployment, readUpgradeBuffer } from '../dist/loader.js';
@@ -30,6 +32,16 @@ test('requires the exact ReleaseApproval account size', () => {
   assert.doesNotThrow(() => assertReleaseApprovalSize(fixture));
   assert.throws(() => assertReleaseApprovalSize(fixture.subarray(1)), /expected 675 bytes, got 674/);
   assert.throws(() => assertReleaseApprovalSize(Buffer.concat([fixture, Buffer.alloc(1)])), /expected 675 bytes, got 676/);
+});
+
+test('validates the ReleaseApproval header before reading fields', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  assert.doesNotThrow(() => assertReleaseApprovalHeader(fixture));
+  assert.throws(() => assertReleaseApprovalHeader(fixture.subarray(1)), /account size/);
+
+  const wrongAccount = Buffer.from(fixture);
+  sha256('account:DemoUpgradeApproval').copy(wrongAccount, 0, 0, 8);
+  assert.throws(() => assertReleaseApprovalHeader(wrongAccount), /Invalid ReleaseApproval account discriminator/);
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {

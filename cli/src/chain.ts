@@ -40,6 +40,13 @@ export function assertReleaseApprovalSize(data: Buffer): void {
   }
 }
 
+export function assertReleaseApprovalHeader(data: Buffer): void {
+  assertReleaseApprovalSize(data);
+  if (!data.subarray(0, DISCRIMINATOR_BYTES).equals(RELEASE_APPROVAL_DISCRIMINATOR)) {
+    throw new Error('Invalid ReleaseApproval account discriminator');
+  }
+}
+
 function u32(value: number): Buffer {
   const bytes = Buffer.alloc(U32_BYTES);
   bytes.writeUInt32LE(value);
