@@ -130,6 +130,11 @@ function readKey(account: Buffer, offset: number): PublicKey {
   return new PublicKey(account.subarray(offset, offset + KEY_BYTES));
 }
 
+export function decodeReleaseApproval(data: Buffer) {
+  assertReleaseApprovalHeader(data);
+  return { release: readKey(data, DISCRIMINATOR_BYTES) };
+}
+
 function initRepository(program: PublicKey, repository: PublicKey, authority: PublicKey, repoId: string) {
   const repoName = Buffer.from(repoId);
   return new TransactionInstruction({

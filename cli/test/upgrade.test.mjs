@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  RELEASE_APPROVAL_DISCRIMINATOR, assertReleaseApprovalHeader, assertReleaseApprovalSize, releaseAddress,
+  RELEASE_APPROVAL_DISCRIMINATOR, assertReleaseApprovalHeader, assertReleaseApprovalSize,
+  decodeReleaseApproval, releaseAddress,
 } from '../dist/chain.js';
 import { sha256 } from '../dist/model.js';
 import { signReleaseManifest } from '../dist/keys.js';
@@ -41,7 +42,12 @@ test('validates the ReleaseApproval header before reading fields', () => {
 
   const wrongAccount = Buffer.from(fixture);
   sha256('account:DemoUpgradeApproval').copy(wrongAccount, 0, 0, 8);
-  assert.throws(() => assertReleaseApprovalHeader(wrongAccount), /Invalid ReleaseApproval account discriminator/);
+  assert.throws(() => decodeReleaseApproval(wrongAccount), /Invalid ReleaseApproval account discriminator/);
+});
+
+test('decodes the release address from the Rust approval fixture', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  assert.deepEqual(decodeReleaseApproval(fixture).release.toBuffer(), Buffer.alloc(32, 1));
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {
