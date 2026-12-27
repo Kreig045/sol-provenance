@@ -132,7 +132,10 @@ function readKey(account: Buffer, offset: number): PublicKey {
 
 export function decodeReleaseApproval(data: Buffer) {
   assertReleaseApprovalHeader(data);
-  return { release: readKey(data, DISCRIMINATOR_BYTES) };
+  return {
+    release: readKey(data, DISCRIMINATOR_BYTES),
+    configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
+  };
 }
 
 function initRepository(program: PublicKey, repository: PublicKey, authority: PublicKey, repoId: string) {
