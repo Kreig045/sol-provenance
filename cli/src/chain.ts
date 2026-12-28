@@ -136,6 +136,7 @@ export function decodeReleaseApproval(data: Buffer) {
     release: readKey(data, DISCRIMINATOR_BYTES),
     configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
     targetProgram: readKey(data, DISCRIMINATOR_BYTES + KEY_BYTES + U64_BYTES),
+    programData: readKey(data, DISCRIMINATOR_BYTES + 2 * KEY_BYTES + U64_BYTES),
   };
 }
 

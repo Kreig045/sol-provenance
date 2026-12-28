@@ -45,12 +45,13 @@ test('validates the ReleaseApproval header before reading fields', () => {
   assert.throws(() => decodeReleaseApproval(wrongAccount), /Invalid ReleaseApproval account discriminator/);
 });
 
-test('decodes the release, config version and target program from the Rust approval fixture', () => {
+test('decodes the release, config version and program addresses from the Rust approval fixture', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
   const approval = decodeReleaseApproval(fixture);
   assert.deepEqual(approval.release.toBuffer(), Buffer.alloc(32, 1));
   assert.equal(approval.configVersion, 9_007_199_254_740_993n);
   assert.deepEqual(approval.targetProgram.toBuffer(), Buffer.alloc(32, 2));
+  assert.deepEqual(approval.programData.toBuffer(), Buffer.alloc(32, 3));
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {
