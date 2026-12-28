@@ -3,7 +3,9 @@ import {
 } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { setTimeout as delay } from 'node:timers/promises';
-import { type Bundle, type Network, type PendingAnchor, type ReleaseReceipt, sha256, slotSchema } from './model.js';
+import {
+  type Bundle, HASH_BYTES, type Network, type PendingAnchor, type ReleaseReceipt, sha256, slotSchema,
+} from './model.js';
 
 export const LOCAL_PROGRAM = '7o9e6sPey2A9UwwYkQkPkBvyk7QEnUhwPb7LfetEJad2';
 const ENDPOINTS: Record<Network, string> = {
@@ -132,12 +134,15 @@ function readKey(account: Buffer, offset: number): PublicKey {
 
 export function decodeReleaseApproval(data: Buffer) {
   assertReleaseApprovalHeader(data);
+  const deploymentSlotOffset = DISCRIMINATOR_BYTES + 3 * KEY_BYTES + U64_BYTES;
+  const executableHashOffset = deploymentSlotOffset + U64_BYTES;
   return {
     release: readKey(data, DISCRIMINATOR_BYTES),
     configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
     targetProgram: readKey(data, DISCRIMINATOR_BYTES + KEY_BYTES + U64_BYTES),
     programData: readKey(data, DISCRIMINATOR_BYTES + 2 * KEY_BYTES + U64_BYTES),
-    deploymentSlot: data.readBigUInt64LE(DISCRIMINATOR_BYTES + 3 * KEY_BYTES + U64_BYTES),
+    deploymentSlot: data.readBigUInt64LE(deploymentSlotOffset),
+    executableHash: data.subarray(executableHashOffset, executableHashOffset + HASH_BYTES).toString('hex'),
   };
 }
 

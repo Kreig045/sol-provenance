@@ -53,6 +53,7 @@ test('decodes ReleaseApproval fields from the Rust fixture', () => {
   assert.deepEqual(approval.targetProgram.toBuffer(), Buffer.alloc(32, 2));
   assert.deepEqual(approval.programData.toBuffer(), Buffer.alloc(32, 3));
   assert.equal(approval.deploymentSlot, 987_654_321n);
+  assert.equal(approval.executableHash, '04'.repeat(32));
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {
