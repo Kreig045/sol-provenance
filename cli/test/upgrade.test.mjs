@@ -55,12 +55,24 @@ test('decodes ReleaseApproval fields from the Rust fixture', () => {
   assert.equal(approval.deploymentSlot, 987_654_321n);
   assert.equal(approval.executableHash, '04'.repeat(32));
   assert.equal(approval.executableLen, 42_517);
+  assert.equal(approval.voterCount, 2);
 });
 
 test('rejects a zero executable length in ReleaseApproval', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
   fixture.writeUInt32LE(0, 152);
   assert.throws(() => decodeReleaseApproval(fixture), /Invalid ReleaseApproval executable length/);
+});
+
+test('bounds the ReleaseApproval voter count to 16 keys', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  const voterCountOffset = 156;
+  for (const count of [0, 16]) {
+    fixture.writeUInt32LE(count, voterCountOffset);
+    assert.equal(decodeReleaseApproval(fixture).voterCount, count);
+  }
+  fixture.writeUInt32LE(17, voterCountOffset);
+  assert.throws(() => decodeReleaseApproval(fixture), /Invalid ReleaseApproval voter count/);
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {
