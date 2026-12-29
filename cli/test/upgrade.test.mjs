@@ -54,6 +54,13 @@ test('decodes ReleaseApproval fields from the Rust fixture', () => {
   assert.deepEqual(approval.programData.toBuffer(), Buffer.alloc(32, 3));
   assert.equal(approval.deploymentSlot, 987_654_321n);
   assert.equal(approval.executableHash, '04'.repeat(32));
+  assert.equal(approval.executableLen, 42_517);
+});
+
+test('rejects a zero executable length in ReleaseApproval', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  fixture.writeUInt32LE(0, 152);
+  assert.throws(() => decodeReleaseApproval(fixture), /Invalid ReleaseApproval executable length/);
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {

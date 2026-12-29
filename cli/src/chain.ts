@@ -136,13 +136,19 @@ export function decodeReleaseApproval(data: Buffer) {
   assertReleaseApprovalHeader(data);
   const deploymentSlotOffset = DISCRIMINATOR_BYTES + 3 * KEY_BYTES + U64_BYTES;
   const executableHashOffset = deploymentSlotOffset + U64_BYTES;
+  const executableLenOffset = executableHashOffset + HASH_BYTES;
+  const executableLen = data.readUInt32LE(executableLenOffset);
+  if (executableLen === 0) {
+    throw new Error('Invalid ReleaseApproval executable length: expected more than zero bytes');
+  }
   return {
     release: readKey(data, DISCRIMINATOR_BYTES),
     configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
     targetProgram: readKey(data, DISCRIMINATOR_BYTES + KEY_BYTES + U64_BYTES),
     programData: readKey(data, DISCRIMINATOR_BYTES + 2 * KEY_BYTES + U64_BYTES),
     deploymentSlot: data.readBigUInt64LE(deploymentSlotOffset),
-    executableHash: data.subarray(executableHashOffset, executableHashOffset + HASH_BYTES).toString('hex'),
+    executableHash: data.subarray(executableHashOffset, executableLenOffset).toString('hex'),
+    executableLen,
   };
 }
 
