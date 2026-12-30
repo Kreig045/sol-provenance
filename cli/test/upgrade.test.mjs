@@ -56,6 +56,7 @@ test('decodes ReleaseApproval fields from the Rust fixture', () => {
   assert.equal(approval.executableHash, '04'.repeat(32));
   assert.equal(approval.executableLen, 42_517);
   assert.equal(approval.voterCount, 2);
+  assert.deepEqual(approval.voters.map((voter) => voter.toBuffer()), [Buffer.alloc(32, 5), Buffer.alloc(32, 6)]);
 });
 
 test('rejects a zero executable length in ReleaseApproval', () => {
@@ -69,7 +70,9 @@ test('bounds the ReleaseApproval voter count to 16 keys', () => {
   const voterCountOffset = 156;
   for (const count of [0, 16]) {
     fixture.writeUInt32LE(count, voterCountOffset);
-    assert.equal(decodeReleaseApproval(fixture).voterCount, count);
+    const approval = decodeReleaseApproval(fixture);
+    assert.equal(approval.voterCount, count);
+    assert.equal(approval.voters.length, count);
   }
   fixture.writeUInt32LE(17, voterCountOffset);
   assert.throws(() => decodeReleaseApproval(fixture), /Invalid ReleaseApproval voter count/);

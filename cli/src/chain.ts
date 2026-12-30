@@ -141,10 +141,14 @@ export function decodeReleaseApproval(data: Buffer) {
   if (executableLen === 0) {
     throw new Error('Invalid ReleaseApproval executable length: expected more than zero bytes');
   }
-  const voterCount = data.readUInt32LE(executableLenOffset + U32_BYTES);
+  const voterCountOffset = executableLenOffset + U32_BYTES;
+  const voterCount = data.readUInt32LE(voterCountOffset);
   if (voterCount > MAX_MAINTAINERS) {
     throw new Error(`Invalid ReleaseApproval voter count: expected at most ${MAX_MAINTAINERS}, got ${voterCount}`);
   }
+  const votersOffset = voterCountOffset + U32_BYTES;
+  const voters = Array.from({ length: voterCount }, (_, index) =>
+    readKey(data, votersOffset + index * KEY_BYTES));
   return {
     release: readKey(data, DISCRIMINATOR_BYTES),
     configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
@@ -154,6 +158,7 @@ export function decodeReleaseApproval(data: Buffer) {
     executableHash: data.subarray(executableHashOffset, executableLenOffset).toString('hex'),
     executableLen,
     voterCount,
+    voters,
   };
 }
 
