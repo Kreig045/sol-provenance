@@ -57,6 +57,9 @@ test('decodes ReleaseApproval fields from the Rust fixture', () => {
   assert.equal(approval.executableLen, 42_517);
   assert.equal(approval.voterCount, 2);
   assert.deepEqual(approval.voters.map((voter) => voter.toBuffer()), [Buffer.alloc(32, 5), Buffer.alloc(32, 6)]);
+  assert.equal(approval.ready, true);
+  assert.equal(approval.cancelled, false);
+  assert.equal(approval.used, false);
 });
 
 test('rejects a zero executable length in ReleaseApproval', () => {
@@ -76,6 +79,21 @@ test('bounds the ReleaseApproval voter count to 16 keys', () => {
   }
   fixture.writeUInt32LE(17, voterCountOffset);
   assert.throws(() => decodeReleaseApproval(fixture), /Invalid ReleaseApproval voter count/);
+});
+
+test('reads ReleaseApproval flags after the declared voter list', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  fixture.writeUInt32LE(0, 156);
+  fixture.set([0, 1, 0], 160);
+  const cancelled = decodeReleaseApproval(fixture);
+  assert.equal(cancelled.cancelled, true);
+  assert.equal(cancelled.used, false);
+
+  fixture.writeUInt32LE(16, 156);
+  fixture.set([1, 0, 1], 672);
+  const used = decodeReleaseApproval(fixture);
+  assert.equal(used.cancelled, false);
+  assert.equal(used.used, true);
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {

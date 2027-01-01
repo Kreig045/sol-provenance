@@ -149,6 +149,7 @@ export function decodeReleaseApproval(data: Buffer) {
   const votersOffset = voterCountOffset + U32_BYTES;
   const voters = Array.from({ length: voterCount }, (_, index) =>
     readKey(data, votersOffset + index * KEY_BYTES));
+  const flagsOffset = votersOffset + voterCount * KEY_BYTES;
   return {
     release: readKey(data, DISCRIMINATOR_BYTES),
     configVersion: data.readBigUInt64LE(DISCRIMINATOR_BYTES + KEY_BYTES),
@@ -159,6 +160,9 @@ export function decodeReleaseApproval(data: Buffer) {
     executableLen,
     voterCount,
     voters,
+    ready: data.readUInt8(flagsOffset) === 1,
+    cancelled: data.readUInt8(flagsOffset + 1) === 1,
+    used: data.readUInt8(flagsOffset + 2) === 1,
   };
 }
 
