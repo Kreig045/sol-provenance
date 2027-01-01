@@ -45,21 +45,22 @@ test('validates the ReleaseApproval header before reading fields', () => {
   assert.throws(() => decodeReleaseApproval(wrongAccount), /Invalid ReleaseApproval account discriminator/);
 });
 
-test('decodes ReleaseApproval fields from the Rust fixture', () => {
+test('decodes every ReleaseApproval field from the Rust fixture', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
-  const approval = decodeReleaseApproval(fixture);
-  assert.deepEqual(approval.release.toBuffer(), Buffer.alloc(32, 1));
-  assert.equal(approval.configVersion, 9_007_199_254_740_993n);
-  assert.deepEqual(approval.targetProgram.toBuffer(), Buffer.alloc(32, 2));
-  assert.deepEqual(approval.programData.toBuffer(), Buffer.alloc(32, 3));
-  assert.equal(approval.deploymentSlot, 987_654_321n);
-  assert.equal(approval.executableHash, '04'.repeat(32));
-  assert.equal(approval.executableLen, 42_517);
-  assert.equal(approval.voterCount, 2);
-  assert.deepEqual(approval.voters.map((voter) => voter.toBuffer()), [Buffer.alloc(32, 5), Buffer.alloc(32, 6)]);
-  assert.equal(approval.ready, true);
-  assert.equal(approval.cancelled, false);
-  assert.equal(approval.used, false);
+  assert.deepEqual(decodeReleaseApproval(fixture), {
+    release: new PublicKey(Buffer.alloc(32, 1)),
+    configVersion: 9_007_199_254_740_993n,
+    targetProgram: new PublicKey(Buffer.alloc(32, 2)),
+    programData: new PublicKey(Buffer.alloc(32, 3)),
+    deploymentSlot: 987_654_321n,
+    executableHash: '04'.repeat(32),
+    executableLen: 42_517,
+    voterCount: 2,
+    voters: [new PublicKey(Buffer.alloc(32, 5)), new PublicKey(Buffer.alloc(32, 6))],
+    ready: true,
+    cancelled: false,
+    used: false,
+  });
 });
 
 test('rejects a zero executable length in ReleaseApproval', () => {
