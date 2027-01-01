@@ -132,6 +132,14 @@ function readKey(account: Buffer, offset: number): PublicKey {
   return new PublicKey(account.subarray(offset, offset + KEY_BYTES));
 }
 
+function readReleaseApprovalFlag(data: Buffer, offset: number, name: string): boolean {
+  const value = data.readUInt8(offset);
+  if (value !== 0 && value !== 1) {
+    throw new Error(`Invalid ReleaseApproval ${name} flag: expected 0 or 1, got ${value}`);
+  }
+  return value === 1;
+}
+
 export function decodeReleaseApproval(data: Buffer) {
   assertReleaseApprovalHeader(data);
   const deploymentSlotOffset = DISCRIMINATOR_BYTES + 3 * KEY_BYTES + U64_BYTES;
@@ -160,9 +168,9 @@ export function decodeReleaseApproval(data: Buffer) {
     executableLen,
     voterCount,
     voters,
-    ready: data.readUInt8(flagsOffset) === 1,
-    cancelled: data.readUInt8(flagsOffset + 1) === 1,
-    used: data.readUInt8(flagsOffset + 2) === 1,
+    ready: readReleaseApprovalFlag(data, flagsOffset, 'ready'),
+    cancelled: readReleaseApprovalFlag(data, flagsOffset + 1, 'cancelled'),
+    used: readReleaseApprovalFlag(data, flagsOffset + 2, 'used'),
   };
 }
 

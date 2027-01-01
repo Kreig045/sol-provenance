@@ -72,8 +72,11 @@ test('bounds the ReleaseApproval voter count to 16 keys', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
   const voterCountOffset = 156;
   for (const count of [0, 16]) {
-    fixture.writeUInt32LE(count, voterCountOffset);
-    const approval = decodeReleaseApproval(fixture);
+    const account = Buffer.from(fixture);
+    account.writeUInt32LE(count, voterCountOffset);
+    const flagsOffset = voterCountOffset + 4 + count * 32;
+    account.fill(0, flagsOffset, flagsOffset + 3);
+    const approval = decodeReleaseApproval(account);
     assert.equal(approval.voterCount, count);
     assert.equal(approval.voters.length, count);
   }
@@ -94,6 +97,18 @@ test('reads ReleaseApproval flags after the declared voter list', () => {
   const used = decodeReleaseApproval(fixture);
   assert.equal(used.cancelled, false);
   assert.equal(used.used, true);
+});
+
+test('rejects a non-boolean ReleaseApproval flag', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  const flagsOffset = 224;
+  for (const [index, name] of ['ready', 'cancelled', 'used'].entries()) {
+    const malformed = Buffer.from(fixture);
+    malformed.writeUInt8(2, flagsOffset + index);
+    assert.throws(() => decodeReleaseApproval(malformed), {
+      message: `Invalid ReleaseApproval ${name} flag: expected 0 or 1, got 2`,
+    });
+  }
 });
 
 test('requires a target, buffer and release evidence for inspection', () => {
