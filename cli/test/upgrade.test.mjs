@@ -45,6 +45,12 @@ test('validates the ReleaseApproval header before reading fields', () => {
   assert.throws(() => decodeReleaseApproval(wrongAccount), /Invalid ReleaseApproval account discriminator/);
 });
 
+test('rejects a truncated ReleaseApproval account with a valid discriminator', () => {
+  const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
+  const truncated = fixture.subarray(0, -1);
+  assert.throws(() => decodeReleaseApproval(truncated), /Invalid ReleaseApproval account size: expected 675 bytes, got 674/);
+});
+
 test('decodes every ReleaseApproval field from the Rust fixture', () => {
   const fixture = readFileSync(new URL('./fixtures/release-approval.bin', import.meta.url));
   assert.deepEqual(decodeReleaseApproval(fixture), {
